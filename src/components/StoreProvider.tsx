@@ -9,7 +9,7 @@ import { prechargerModules } from "@/lib/modulesDifferes";
 import { majHeurePush } from "@/lib/push";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
-const PAGES_PUBLIQUES = ["/login", "/reinitialiser"];
+const PAGES_PUBLIQUES = ["/login", "/reinitialiser", "/mentions-legales"];
 
 // Évite les problèmes d'hydratation SSR/CSR avec zustand+persist, et
 // synchronise le profil local avec le compte Supabase connecté. Si un autre

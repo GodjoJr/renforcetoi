@@ -169,3 +169,20 @@ create table if not exists amis (
 );
 alter table amis enable row level security;
 grant select, insert, update, delete on public.amis to service_role;
+
+-- ---------------------------------------------------------------------
+-- Signalements de problème (bouton dans le Profil), lus dans Admin → Messagerie.
+-- Accès réservé au serveur.
+-- ---------------------------------------------------------------------
+create table if not exists signalements (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  prenom text,
+  message text not null check (char_length(message) between 1 and 2000),
+  page text,
+  appareil text,
+  cree_le timestamptz not null default now()
+);
+alter table signalements enable row level security;
+grant select, insert, delete on public.signalements to service_role;
+grant usage, select on sequence signalements_id_seq to service_role;

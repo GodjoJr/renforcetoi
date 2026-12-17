@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useVoirPlus } from "@/components/VoirPlus";
+import AdminMessagerie from "@/components/AdminMessagerie";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
@@ -43,6 +44,8 @@ export default function AdminPage() {
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [max, setMax] = useState(0);
   const pageUtilisateurs = useVoirPlus(utilisateurs, 10);
+  const [onglet, setOnglet] = useState<"comptes" | "codes" | "messagerie">("comptes");
+  const [nbMessages, setNbMessages] = useState(0);
   const [confirmation, setConfirmation] = useState<{ u: Utilisateur; action: Action } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -103,6 +106,26 @@ export default function AdminPage() {
         </button>
       </div>
 
+      <div className="mb-4 flex rounded-full bg-neutral-100 p-1">
+        {(
+          [
+            ["comptes", "Comptes"],
+            ["codes", "Codes"],
+            ["messagerie", `Messagerie${nbMessages ? ` (${nbMessages})` : ""}`],
+          ] as const
+        ).map(([id, nom]) => (
+          <button
+            key={id}
+            onClick={() => setOnglet(id)}
+            className={clsx("flex-1 rounded-full py-1.5 text-xs font-semibold", onglet === id ? "bg-white shadow-sm" : "text-neutral-500")}
+          >
+            {nom}
+          </button>
+        ))}
+      </div>
+
+      {onglet === "comptes" && (
+      <>
       <div className="mb-4 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-white p-3 shadow-sm">
           <p className="text-2xl font-bold">
@@ -168,8 +191,14 @@ export default function AdminPage() {
         ))}
       </ul>
       {pageUtilisateurs.bouton}
+      </>
+      )}
 
-      <AdminCodes />
+      {onglet === "codes" && <AdminCodes />}
+      {/* Toujours monté (masqué) pour afficher le nombre de messages dans l'onglet. */}
+      <div className={onglet === "messagerie" ? "" : "hidden"}>
+        <AdminMessagerie onNombre={setNbMessages} />
+      </div>
 
       {confirmation && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => !enCours && setConfirmation(null)}>

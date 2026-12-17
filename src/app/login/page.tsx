@@ -290,6 +290,9 @@ function LoginForm() {
             Le code d&apos;invitation t&apos;est communiqué directement par l&apos;administrateur de l&apos;application.
           </p>
         )}
+        <a href="/mentions-legales" className="mt-6 block text-center text-xs text-neutral-400 underline">
+          Mentions légales et confidentialité
+        </a>
       </div>
     </main>
   );

@@ -15,6 +15,7 @@ import { Genre, Program } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
 import RappelsPush from "@/components/RappelsPush";
+import SignalerProbleme from "@/components/SignalerProbleme";
 import ReglagesProgramme from "@/components/ReglagesProgramme";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
@@ -355,6 +356,11 @@ export default function ProfilPage() {
           <LogOut size={16} /> {deconnexionEnCours ? "Déconnexion..." : "Se déconnecter"}
         </button>
       )}
+
+      {supabaseActif && <SignalerProbleme />}
+      <Link href="/mentions-legales" className="mt-4 block text-center text-xs text-neutral-400 underline">
+        Mentions légales et confidentialité
+      </Link>
 
       <IndicateurSync />
       {programmeASupprimer && (
