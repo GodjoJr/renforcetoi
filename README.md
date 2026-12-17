@@ -159,3 +159,8 @@ convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
 
 ## Version de Node
 Le projet utilise Node 22 (`.nvmrc`, champ `engines` de `package.json`, lu aussi par Vercel).
+
+## Rappels (notifications même app fermée)
+- Profil → « Activer les rappels » abonne l'appareil (Web Push ; sur iPhone : app installée sur l'écran d'accueil, iOS 16.4+).
+- Une tâche `pg_cron` Supabase appelle `/api/rappels` toutes les 30 min ; une notification au plus par jour et par appareil, uniquement les jours où une séance est prévue et pas encore faite, à partir de l'heure choisie (jusqu'à 3 h après).
+- Mise en place : variables `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `RAPPELS_SECRET` (voir `.env.local.example`), table `abonnements_push` et tâche planifiée (fin de `supabase/schema.sql`).

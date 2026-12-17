@@ -122,3 +122,35 @@ self.addEventListener("fetch", (event) => {
   // Autres requêtes de l'app (données de navigation Next.js…) : réseau, sinon cache.
   event.respondWith(fetch(req).catch(() => caches.match(req).then((c) => c || Response.error())));
 });
+
+// ---- Rappels push (envoyés par /api/rappels, même app fermée) ----
+self.addEventListener("push", (event) => {
+  let message = { titre: "RenforceToi", corps: "C'est l'heure de ta séance !", url: "/" };
+  try {
+    message = { ...message, ...event.data.json() };
+  } catch {
+    // message non JSON : texte par défaut
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.titre, {
+      body: message.corps,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-96.png",
+      tag: "rappel-seance", // une seule notification visible à la fois
+      data: { url: message.url },
+    })
+  );
+});
+
+// Appui sur la notification : ouvre (ou ramène au premier plan) l'app sur la séance.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((fenetres) => {
+      const ouverte = fenetres.find((f) => f.url.startsWith(self.location.origin));
+      if (ouverte) return ouverte.navigate(url).then((f) => (f || ouverte).focus());
+      return self.clients.openWindow(url);
+    })
+  );
+});

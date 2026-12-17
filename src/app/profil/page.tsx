@@ -8,12 +8,13 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
-import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
+import { Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
 import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre, Program } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
+import RappelsPush from "@/components/RappelsPush";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { etatBadges, nombrePaliers, COULEUR_PALIER } from "@/lib/badges";
@@ -311,30 +312,7 @@ export default function ProfilPage() {
         </label>
       </section>
 
-      <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
-          <Bell size={16} /> Rappels d&apos;entraînement
-        </h2>
-        <label className="mb-3 flex items-center justify-between text-sm">
-          Notifications activées
-          <input
-            type="checkbox"
-            checked={profile.notificationsActivees}
-            onChange={(e) => updateProfile({ notificationsActivees: e.target.checked })}
-            className="h-5 w-5 accent-orange-500"
-          />
-        </label>
-        <label className="flex items-center justify-between text-sm">
-          Heure du rappel
-          <input
-            type="time"
-            value={profile.heureRappel}
-            onChange={(e) => updateProfile({ heureRappel: e.target.value })}
-            disabled={!profile.notificationsActivees}
-            className="rounded-lg border border-neutral-200 p-1.5 text-sm"
-          />
-        </label>
-      </section>
+      <RappelsPush />
 
       {estAdmin && (
         <Link href="/admin" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white">

@@ -110,3 +110,36 @@ create table if not exists tentatives (
 );
 alter table tentatives enable row level security;
 grant select, insert, update, delete on public.tentatives to service_role;
+
+-- ---------------------------------------------------------------------
+-- Rappels push (notifications même app fermée), voir src/app/api/rappels.
+-- Une ligne par appareil abonné. Accès réservé au serveur.
+-- ---------------------------------------------------------------------
+create table if not exists abonnements_push (
+  endpoint text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  heure text not null default '18:00' check (heure ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  fuseau text not null default 'Europe/Paris',
+  dernier_envoi date,
+  cree_le timestamptz not null default now()
+);
+alter table abonnements_push enable row level security;
+grant select, insert, update, delete on public.abonnements_push to service_role;
+grant select on public.donnees_utilisateur to service_role;
+
+-- Tâche planifiée : appelle l'app toutes les 30 minutes pour envoyer les rappels.
+-- Remplacer l'URL et <RAPPELS_SECRET> par la valeur de la variable Vercel.
+--   create extension if not exists pg_cron;
+--   create extension if not exists pg_net;
+--   select cron.schedule(
+--     'rappels-renforcetoi',
+--     '*/30 * * * *',
+--     $$ select net.http_post(
+--          url := 'https://renforcetoi.vercel.app/api/rappels',
+--          headers := jsonb_build_object('Authorization', 'Bearer <RAPPELS_SECRET>', 'Content-Type', 'application/json'),
+--          body := '{}'::jsonb
+--        ) $$
+--   );
+-- Pour arrêter : select cron.unschedule('rappels-renforcetoi');

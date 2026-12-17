@@ -6,6 +6,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import SyncManager from "@/components/SyncManager";
 import { prechargerModules } from "@/lib/modulesDifferes";
+import { majHeurePush } from "@/lib/push";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
 const PAGES_PUBLIQUES = ["/login", "/reinitialiser"];
@@ -90,6 +91,12 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     // Modules chargés à la demande (graphiques, bilan…) : téléchargés maintenant pour être en cache.
     prechargerModules();
   }, [userId]);
+
+  // Heure de rappel modifiée (ici ou sur un autre appareil via la synchro) : mise à jour de l'abonnement push.
+  const heureRappel = useStore((s) => s.profile.heureRappel);
+  useEffect(() => {
+    if (userId) majHeurePush(heureRappel);
+  }, [userId, heureRappel]);
 
   const redirection = authChecked && !connecte && !pagePublique;
   useEffect(() => {

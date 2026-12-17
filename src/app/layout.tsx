@@ -4,7 +4,6 @@ import StoreProvider from "@/components/StoreProvider";
 import BottomNav from "@/components/BottomNav";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import BandeauHorsLigne from "@/components/BandeauHorsLigne";
-import NotificationManager from "@/components/NotificationManager";
 
 export const metadata: Metadata = {
   title: "RenforceToi",
@@ -47,7 +46,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <BottomNav />
         </StoreProvider>
         <ServiceWorkerRegister />
-        <NotificationManager />
       </body>
     </html>
   );
