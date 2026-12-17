@@ -8,7 +8,10 @@ export async function GET() {
   const ctx = await exigerAdmin();
   if (!ctx) return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   const { data, error } = await ctx.admin.from("signalements").select("id, prenom, message, page, appareil, cree_le").order("cree_le", { ascending: false }).limit(200);
-  if (error) return NextResponse.json({ error: "Messagerie indisponible (table signalements créée ?)." }, { status: 500 });
+  if (error) {
+    console.error("signalements (lecture):", error.message);
+    return NextResponse.json({ error: `Messagerie indisponible : ${error.message}` }, { status: 500 });
+  }
   return NextResponse.json({ messages: data });
 }
 

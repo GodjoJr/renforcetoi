@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import clsx from "clsx";
 import { useVoirPlus } from "@/components/VoirPlus";
 
 interface Signalement {
@@ -19,6 +20,7 @@ const appareilCourt = (ua: string | null) =>
 export default function AdminMessagerie({ onNombre }: { onNombre?: (n: number) => void }) {
   const [messages, setMessages] = useState<Signalement[] | null>(null);
   const [erreur, setErreur] = useState("");
+  const [ouverts, setOuverts] = useState<Set<number>>(new Set());
   const page = useVoirPlus(messages ?? [], 10);
 
   const charger = useCallback(async () => {
@@ -27,7 +29,7 @@ export default function AdminMessagerie({ onNombre }: { onNombre?: (n: number) =
     if (res?.ok) {
       setMessages(data.messages);
       onNombre?.(data.messages.length);
-    } else setErreur(data?.error ?? "Messagerie indisponible.");
+    } else setErreur(`${data?.error ?? "Messagerie indisponible."} (code ${res?.status ?? "réseau"})`);
   }, [onNombre]);
 
   useEffect(() => {
@@ -63,7 +65,31 @@ export default function AdminMessagerie({ onNombre }: { onNombre?: (n: number) =
                 <Trash2 size={15} />
               </button>
             </div>
-            <p className="mt-1.5 whitespace-pre-line break-words text-sm">{m.message}</p>
+            {(() => {
+              // Message long : replié sur 4 lignes, à ouvrir d'un appui.
+              const long = m.message.length > 220 || m.message.split("\n").length > 4;
+              const ouvert = ouverts.has(m.id);
+              return (
+                <>
+                  <p className={clsx("mt-1.5 whitespace-pre-line break-words text-sm", long && !ouvert && "line-clamp-4")}>{m.message}</p>
+                  {long && (
+                    <button
+                      onClick={() =>
+                        setOuverts((o) => {
+                          const n = new Set(o);
+                          if (ouvert) n.delete(m.id);
+                          else n.add(m.id);
+                          return n;
+                        })
+                      }
+                      className="mt-1 text-xs font-semibold text-orange-600"
+                    >
+                      {ouvert ? "Réduire" : "Lire la suite"}
+                    </button>
+                  )}
+                </>
+              );
+            })()}
           </li>
         ))}
       </ul>

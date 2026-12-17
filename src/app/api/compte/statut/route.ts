@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { estAdmin, estBloque, utilisateurCourant } from "@/lib/supabase/admin";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -8,5 +9,13 @@ export const runtime = "nodejs";
 export async function GET() {
   const user = await utilisateurCourant();
   if (!user) return NextResponse.json({ connecte: false, bloque: false, admin: false });
-  return NextResponse.json({ connecte: true, bloque: estBloque(user), admin: estAdmin(user) && !estBloque(user) });
+  const admin = estAdmin(user) && !estBloque(user);
+  // Admin : nombre de messages en attente (pastille sur l'onglet Profil).
+  let messages = 0;
+  if (admin) {
+    const client = await getSupabaseAdminClient();
+    const r = await client?.from("signalements").select("id", { count: "exact", head: true });
+    messages = r?.count ?? 0;
+  }
+  return NextResponse.json({ connecte: true, bloque: estBloque(user), admin, messages });
 }

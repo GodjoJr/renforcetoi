@@ -6,6 +6,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import SyncManager from "@/components/SyncManager";
 import { prechargerModules } from "@/lib/modulesDifferes";
+import { useMessagesAdmin } from "@/lib/etatAdmin";
 import { majHeurePush } from "@/lib/push";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
@@ -68,7 +69,8 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
       try {
         const res = await fetch("/api/compte/statut", { cache: "no-store" });
         if (!res.ok) return;
-        const { bloque } = await res.json();
+        const { bloque, messages } = await res.json();
+        useMessagesAdmin.getState().set(messages ?? 0);
         if (bloque) {
           await supabase.auth.signOut({ scope: "local" });
           naviguerEnRechargeant("/login?bloque=1");

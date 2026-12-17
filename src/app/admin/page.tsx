@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useVoirPlus } from "@/components/VoirPlus";
 import AdminMessagerie from "@/components/AdminMessagerie";
+import { useMessagesAdmin } from "@/lib/etatAdmin";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
@@ -46,6 +47,11 @@ export default function AdminPage() {
   const pageUtilisateurs = useVoirPlus(utilisateurs, 10);
   const [onglet, setOnglet] = useState<"comptes" | "codes" | "messagerie">("comptes");
   const [nbMessages, setNbMessages] = useState(0);
+  const [actualisation, setActualisation] = useState(0);
+  const majNombreMessages = useCallback((n: number) => {
+    setNbMessages(n);
+    useMessagesAdmin.getState().set(n);
+  }, []);
   const [confirmation, setConfirmation] = useState<{ u: Utilisateur; action: Action } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -101,7 +107,12 @@ export default function AdminPage() {
         <h1 className="flex items-center gap-2 text-xl font-bold">
           <Shield size={20} /> Administration
         </h1>
-        <button onClick={charger} aria-label="Actualiser" className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-600 shadow-sm">
+        <button
+          onClick={() => {
+            charger();
+            setActualisation((n) => n + 1); // recharge aussi la messagerie (et les codes)
+          }}
+          aria-label="Actualiser" className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-600 shadow-sm">
           <RefreshCw size={16} />
         </button>
       </div>
@@ -194,10 +205,13 @@ export default function AdminPage() {
       </>
       )}
 
-      {onglet === "codes" && <AdminCodes />}
+      {onglet === "codes" && <AdminCodes key={actualisation} />}
       {/* Toujours monté (masqué) pour afficher le nombre de messages dans l'onglet. */}
       <div className={onglet === "messagerie" ? "" : "hidden"}>
-        <AdminMessagerie onNombre={setNbMessages} />
+        <AdminMessagerie
+          key={actualisation}
+          onNombre={majNombreMessages}
+        />
       </div>
 
       {confirmation && (
