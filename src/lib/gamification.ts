@@ -2,6 +2,7 @@ import { Genre, Program, Session } from "@/types";
 import { AVATAR_OPTIONS, AvatarOption } from "./avatars";
 import { ExtrasCodes } from "./recompenses";
 import { PARCOURS, libelleSeances, seancesRequises } from "./parcours";
+import { defisDeLaSemaine, missionDuMois, XP_DEFI, type Defi, type Mission, type Medaille } from "./defis";
 
 // Toute la gamification est dérivée des séances (pas d'état stocké en plus) :
 // XP, niveau, série avec jetons de gel, défis, records et avatars débloqués
@@ -84,7 +85,7 @@ export interface Jalon {
   emoji: string;
   titre: string;
   xp: number;
-  atteint: (s: Omit<GamiStats, "xp" | "niveau" | "jalons">) => boolean;
+  atteint: (s: Omit<GamiStats, "xp" | "niveau" | "jalons" | "defisReussis" | "xpDefis" | "defisCourants" | "missionCourante" | "medailles">) => boolean;
 }
 
 export const JALONS: Jalon[] = [
@@ -132,6 +133,11 @@ export interface GamiStats {
   avatarsOfferts: Set<string>; // débloqués par code secret
   bonusSerie: number; // XP gagnés grâce aux séries de 3
   jalons: string[]; // identifiants des jalons atteints
+  defisReussis: number; // défis de semaine réussis (toutes semaines)
+  xpDefis: number;
+  defisCourants: Defi[]; // défis de la semaine en cours
+  missionCourante: Mission | null; // mission du mois en cours
+  medailles: Medaille[]; // médailles des missions mensuelles réussies
 }
 
 function allSessions(programs: Program[]): Session[] {
@@ -218,55 +224,50 @@ function calculerStats(programs: Program[], extras: ExtrasCodes | undefined, tod
     bonusSerie,
   };
   const jalons = JALONS.filter((j) => j.atteint(base));
+
+  // Défis de chaque semaine passée ou en cours : chaque défi réussi rapporte de l'XP.
+  const semaineCourante = weekStart(today);
+  let defisReussis = 0;
+  let defisCourants: Defi[] = [];
+  for (const debut of semaines.keys()) {
+    if (debut > semaineCourante) continue;
+    const defis = defisDeLaSemaine(debut, sessions);
+    defisReussis += defis.filter((d) => d.reussi).length;
+    if (debut === semaineCourante) defisCourants = defis;
+  }
+  const xpDefis = defisReussis * XP_DEFI;
+
+  // Missions mensuelles : une médaille par mois réussi.
+  const moisCourant = today.slice(0, 7);
+  const lesMois = [...new Set(sessions.map((s) => s.date.slice(0, 7)))].filter((m) => m <= moisCourant).sort();
+  const medailles: Medaille[] = [];
+  let missionCourante: Mission | null = null;
+  for (const m of lesMois) {
+    const mission = missionDuMois(m, sessions);
+    if (mission?.reussi) medailles.push(mission.medaille);
+    if (m === moisCourant) missionCourante = mission;
+  }
+
   const xp =
-    sessions.reduce((acc, s) => acc + sessionXp(s), 0) + bonusSerie + jalons.reduce((a, j) => a + j.xp, 0) + (extras?.bonusXp ?? 0);
-  return { ...base, xp, niveau: niveauPour(xp), jalons: jalons.map((j) => j.id) };
+    sessions.reduce((acc, s) => acc + sessionXp(s), 0) + bonusSerie + jalons.reduce((a, j) => a + j.xp, 0) + xpDefis + (extras?.bonusXp ?? 0);
+  return {
+    ...base,
+    xp,
+    niveau: niveauPour(xp),
+    jalons: jalons.map((j) => j.id),
+    defisReussis,
+    xpDefis,
+    defisCourants,
+    missionCourante,
+    medailles,
+  };
 }
 
-// ---------- Défis hebdomadaires ----------
-export interface Defi {
-  id: string;
-  emoji: string;
-  titre: string;
-  actuel: number;
-  objectif: number;
-  reussi: boolean;
-}
+// ---------- Défis hebdomadaires et mission du mois (voir defis.ts) ----------
+export type { Defi, Mission, Medaille } from "./defis";
 
-export function defisSemaine(stats: GamiStats, today = todayISO()): Defi[] {
-  const debut = weekStart(today);
-  const w = stats.semaines.get(debut);
-  const defis: Defi[] = [];
-  if (w && w.prevues > 0) {
-    defis.push({
-      id: "complete",
-      emoji: "🎯",
-      titre: `Complète tes ${w.prevues} séance${w.prevues > 1 ? "s" : ""} cette semaine`,
-      actuel: w.faites,
-      objectif: w.prevues,
-      reussi: w.faites === w.prevues,
-    });
-    defis.push({
-      id: "jour_prevu",
-      emoji: "📅",
-      titre: "Fais chaque séance le jour prévu",
-      actuel: w.aLHeure,
-      objectif: w.prevues,
-      reussi: w.aLHeure === w.prevues,
-    });
-  }
-  // Semaines consécutives sans séance manquée, en remontant depuis la semaine en cours.
-  let propres = 0;
-  const premiere = [...stats.semaines.keys()].sort()[0];
-  for (let k = debut; premiere && k >= premiere; k = addDays(k, -7)) {
-    const s = stats.semaines.get(k);
-    if (!s) continue; // semaine sans séance prévue : ne casse pas la série
-    if (s.manquees > 0) break;
-    propres++;
-    if (propres >= 3) break;
-  }
-  defis.push({ id: "regularite", emoji: "🛡️", titre: "3 semaines d'affilée sans séance manquée", actuel: propres, objectif: 3, reussi: propres >= 3 });
-  return defis;
+export function defisSemaine(stats: GamiStats): Defi[] {
+  return stats.defisCourants;
 }
 
 // ---------- Avatars à débloquer ----------
@@ -305,9 +306,11 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
     out.push({ emoji: "🔥", texte: `${XP.serieTous} séances d'affilée : +${apres.bonusSerie - avant.bonusSerie} XP bonus` });
   for (const j of JALONS)
     if (apres.jalons.includes(j.id) && !avant.jalons.includes(j.id)) out.push({ emoji: j.emoji, texte: `Jalon « ${j.titre} » : +${j.xp} XP` });
-  const defisAvant = new Set(defisSemaine(avant, today).filter((d) => d.reussi).map((d) => d.id));
-  for (const d of defisSemaine(apres, today))
-    if (d.reussi && !defisAvant.has(d.id)) out.push({ emoji: d.emoji, texte: `Défi réussi : ${d.titre}` });
+  const defisAvant = new Set(defisSemaine(avant).filter((d) => d.reussi).map((d) => d.id));
+  for (const d of defisSemaine(apres))
+    if (d.reussi && !defisAvant.has(d.id)) out.push({ emoji: d.emoji, texte: `Défi réussi : ${d.titre} (+${d.xp} XP)` });
+  for (const m of apres.medailles)
+    if (!avant.medailles.some((x) => x.mois === m.mois)) out.push({ emoji: m.emoji, texte: `Mission du mois accomplie : ${m.titre} !` });
   if (apres.meilleureSemaine > avant.meilleureSemaine && avant.meilleureSemaine > 0)
     out.push({ emoji: "🏅", texte: `Nouveau record : ${apres.meilleureSemaine} séances cette semaine !` });
   if (apres.streakRecord > avant.streakRecord && apres.streakRecord >= 3)

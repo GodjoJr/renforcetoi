@@ -101,9 +101,10 @@ export default function ProfilPage() {
                       setAvatarVerrouille(null);
                       setChoixAvatarOuvert(false);
                     }}
-                    className={`relative flex aspect-square items-center justify-center rounded-full text-xl ${ok ? a.bg : "bg-neutral-200"} ${
+                    className={`relative flex aspect-square items-center justify-center rounded-full text-xl ${ok ? "" : "bg-neutral-200"} ${
                       a.id === profile.avatarId ? "ring-2 ring-offset-2 ring-neutral-800" : ""
                     } ${avatarVerrouille === a.id ? "ring-2 ring-offset-2 ring-sky-400" : ""}`}
+                    style={ok ? { background: a.fond } : undefined}
                     aria-label={ok ? a.id : `${a.id} (verrouillé)`}
                   >
                     <span className={ok ? "" : "opacity-40 brightness-0"}>{a.emoji}</span>
@@ -238,6 +239,27 @@ export default function ProfilPage() {
             );
           })}
         </div>
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-neutral-700">🏅 Médailles du mois ({stats.medailles.length})</h2>
+        {stats.medailles.length === 0 ? (
+          <p className="text-sm text-neutral-400">Réussis la mission du mois (sur l&apos;accueil) pour gagner ta première médaille.</p>
+        ) : (
+          <div className="grid grid-cols-4 gap-2">
+            {stats.medailles.map((m) => (
+              <div key={m.mois} className="flex flex-col items-center rounded-xl bg-white p-2 text-center shadow-sm">
+                <span
+                  className="flex h-11 w-11 items-center justify-center rounded-full p-[3px]"
+                  style={{ background: "conic-gradient(#b8860b, #fff3b0, #c99a06, #ffe27a, #b8860b)" }}
+                >
+                  <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-xl">{m.emoji}</span>
+                </span>
+                <span className="mt-1 text-[10px] font-medium capitalize leading-tight">{m.titre.replace("Médaille de ", "")}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <ThemeToggle />

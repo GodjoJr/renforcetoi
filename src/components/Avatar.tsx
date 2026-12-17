@@ -45,8 +45,8 @@ export default function Avatar({
         />
       )}
       <span
-        className={clsx("absolute flex items-center justify-center rounded-full", avatar.bg, t.texte)}
-        style={{ inset: epaisseur }}
+        className={clsx("absolute flex items-center justify-center rounded-full", t.texte)}
+        style={{ inset: epaisseur, background: avatar.fond }}
       >
         {avatar.emoji}
       </span>

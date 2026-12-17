@@ -6,8 +6,9 @@ import { useShallow } from "zustand/react/shallow";
 import SessionCard from "@/components/SessionCard";
 import SessionSwipe from "@/components/SessionSwipe";
 import dynamic from "next/dynamic";
+import { chargerActionsSeance, ouRepli } from "@/lib/modulesDifferes";
 // Feuille d'actions chargée seulement quand on l'ouvre.
-const ActionsSeance = dynamic(() => import("@/components/ActionsSeance"));
+const ActionsSeance = dynamic(() => ouRepli(chargerActionsSeance().then((m) => m.default)));
 import BandeauRetard from "@/components/BandeauRetard";
 import { Session } from "@/types";
 import { addDays, todayISO, toISO, weekStart } from "@/lib/gamification";

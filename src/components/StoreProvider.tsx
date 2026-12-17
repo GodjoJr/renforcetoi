@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import SyncManager from "@/components/SyncManager";
+import { prechargerModules } from "@/lib/modulesDifferes";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
 const PAGES_PUBLIQUES = ["/login", "/reinitialiser"];
@@ -86,6 +87,8 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
   useEffect(() => {
     if (!userId || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.ready.then((r) => r.active?.postMessage("precharger")).catch(() => {});
+    // Modules chargés à la demande (graphiques, bilan…) : téléchargés maintenant pour être en cache.
+    prechargerModules();
   }, [userId]);
 
   const redirection = authChecked && !connecte && !pagePublique;

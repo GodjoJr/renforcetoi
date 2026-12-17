@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { libelleRecompense } from "@/lib/recompenses";
 import dynamic from "next/dynamic";
-const Confettis = dynamic(() => import("@/components/Confettis"), { ssr: false });
+import { chargerConfettis, ouRepli, Rien } from "@/lib/modulesDifferes";
+const Confettis = dynamic(() => ouRepli(chargerConfettis().then((m) => m.default), Rien), { ssr: false });
 import { Gift } from "lucide-react";
 
 export default function CodeSecret() {

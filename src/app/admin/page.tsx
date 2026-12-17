@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
 import dynamic from "next/dynamic";
-const AdminCodes = dynamic(() => import("@/components/AdminCodes"));
+import { chargerAdminCodes, ouRepli } from "@/lib/modulesDifferes";
+const AdminCodes = dynamic(() => ouRepli(chargerAdminCodes().then((m) => m.default)));
 
 interface Utilisateur {
   id: string;

@@ -123,7 +123,7 @@ export default function AccueilPage() {
             )}
           </section>
 
-          <DefisSemaine defis={defis} />
+          <DefisSemaine defis={defis} mission={stats.missionCourante} />
 
           <section className="mt-6 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-white p-3 text-center shadow-sm">

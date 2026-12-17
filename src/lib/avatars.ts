@@ -1,38 +1,38 @@
 export interface AvatarOption {
   id: string;
   emoji: string;
-  bg: string; // classe Tailwind de fond
+  fond: string; // couleur de fond (hex fixe : identique en mode jour et nuit, toujours opaque)
   exclusif?: boolean; // obtenable uniquement avec un code secret
 }
 
 // Panel fixe d'avatars (emoji animaux + fond pastel). Les fonds sont clairs et de teinte
 // contrastée avec l'animal (ex. renard orange sur bleu pâle) pour bien le faire ressortir.
 export const AVATAR_OPTIONS: AvatarOption[] = [
-  { id: "renard", emoji: "🦊", bg: "bg-sky-100" },
-  { id: "koala", emoji: "🐨", bg: "bg-amber-100" },
-  { id: "panda", emoji: "🐼", bg: "bg-emerald-100" },
-  { id: "lapin", emoji: "🐰", bg: "bg-pink-100" },
-  { id: "lion", emoji: "🦁", bg: "bg-teal-100" },
-  { id: "tigre", emoji: "🐯", bg: "bg-lime-100" },
-  { id: "ours", emoji: "🐻", bg: "bg-cyan-100" },
-  { id: "chat", emoji: "🐱", bg: "bg-violet-100" },
-  { id: "chien", emoji: "🐶", bg: "bg-orange-100" },
-  { id: "licorne", emoji: "🦄", bg: "bg-indigo-100" },
-  { id: "singe", emoji: "🐵", bg: "bg-lime-100" },
-  { id: "hibou", emoji: "🦉", bg: "bg-sky-100" },
-  { id: "tortue", emoji: "🐢", bg: "bg-amber-100" },
-  { id: "pieuvre", emoji: "🐙", bg: "bg-cyan-100" },
-  { id: "grenouille", emoji: "🐸", bg: "bg-pink-100" },
-  { id: "pingouin", emoji: "🐧", bg: "bg-sky-100" },
-  { id: "loup", emoji: "🐺", bg: "bg-orange-100" },
-  { id: "dauphin", emoji: "🐬", bg: "bg-yellow-100" },
+  { id: "renard", emoji: "🦊", fond: "#e0f2fe" },
+  { id: "koala", emoji: "🐨", fond: "#fef3c7" },
+  { id: "panda", emoji: "🐼", fond: "#d1fae5" },
+  { id: "lapin", emoji: "🐰", fond: "#fce7f3" },
+  { id: "lion", emoji: "🦁", fond: "#ccfbf1" },
+  { id: "tigre", emoji: "🐯", fond: "#ecfccb" },
+  { id: "ours", emoji: "🐻", fond: "#cffafe" },
+  { id: "chat", emoji: "🐱", fond: "#ede9fe" },
+  { id: "chien", emoji: "🐶", fond: "#ffedd5" },
+  { id: "licorne", emoji: "🦄", fond: "#e0e7ff" },
+  { id: "singe", emoji: "🐵", fond: "#ecfccb" },
+  { id: "hibou", emoji: "🦉", fond: "#e0f2fe" },
+  { id: "tortue", emoji: "🐢", fond: "#fef3c7" },
+  { id: "pieuvre", emoji: "🐙", fond: "#cffafe" },
+  { id: "grenouille", emoji: "🐸", fond: "#fce7f3" },
+  { id: "pingouin", emoji: "🐧", fond: "#e0f2fe" },
+  { id: "loup", emoji: "🐺", fond: "#ffedd5" },
+  { id: "dauphin", emoji: "🐬", fond: "#fef9c3" },
   // Exclusifs : uniquement via un code secret
-  { id: "renne", emoji: "🦌", bg: "bg-red-100", exclusif: true },
-  { id: "dragon", emoji: "🐉", bg: "bg-rose-100", exclusif: true },
-  { id: "flamant", emoji: "🦩", bg: "bg-teal-100", exclusif: true },
-  { id: "papillon", emoji: "🦋", bg: "bg-amber-100", exclusif: true },
-  { id: "paon", emoji: "🦚", bg: "bg-purple-100", exclusif: true },
-  { id: "coeur", emoji: "❤️", bg: "bg-pink-100", exclusif: true },
+  { id: "renne", emoji: "🦌", fond: "#fee2e2", exclusif: true },
+  { id: "dragon", emoji: "🐉", fond: "#ffe4e6", exclusif: true },
+  { id: "flamant", emoji: "🦩", fond: "#ccfbf1", exclusif: true },
+  { id: "papillon", emoji: "🦋", fond: "#fef3c7", exclusif: true },
+  { id: "paon", emoji: "🦚", fond: "#f3e8ff", exclusif: true },
+  { id: "coeur", emoji: "❤️", fond: "#fce7f3", exclusif: true },
 ];
 
 export function getAvatar(id: string | undefined): AvatarOption {
