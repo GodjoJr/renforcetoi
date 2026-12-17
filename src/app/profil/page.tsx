@@ -8,23 +8,24 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
-import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield } from "lucide-react";
+import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
 import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
-import { Genre } from "@/types";
+import { Genre, Program } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
 import IndicateurSync from "@/components/IndicateurSync";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
-  const { profile, programs, updateProfile, setProgramActif, setDureeMax } = useStore(
-    useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, setDureeMax: s.setDureeMax }))
+  const { profile, programs, updateProfile, setProgramActif, setDureeMax, deleteProgram } = useStore(
+    useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, setDureeMax: s.setDureeMax, deleteProgram: s.deleteProgram }))
   );
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
   const avatar = getAvatar(profile.avatarId);
   const programmeActif = programs.find((p) => p.statut === "actif");
+  const [programmeASupprimer, setProgrammeASupprimer] = useState<Program | null>(null);
   const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
   const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
   const avatars = useMemo(() => avatarsTries(stats), [stats]);
@@ -120,17 +121,29 @@ export default function ProfilPage() {
         <div className="space-y-2">
           {programs.length === 0 && <p className="text-sm text-neutral-400">Aucun programme pour l&apos;instant.</p>}
           {programs.map((p) => (
-            <button
+            <div
               key={p.id}
-              onClick={() => setProgramActif(p.id)}
-              className={`w-full rounded-xl border p-3 text-left text-sm ${p.statut === "actif" ? "border-orange-300 bg-orange-50" : "border-neutral-200 bg-white"}`}
+              className={`flex items-stretch rounded-xl border text-sm ${p.statut === "actif" ? "border-orange-300 bg-orange-50" : "border-neutral-200 bg-white"}`}
             >
-              <p className="font-semibold">{p.nom}</p>
-              <p className="text-xs text-neutral-500">
-                {labelObjectif(p.objectif)} · {p.sessions.filter((s) => s.status === "faite").length}/{p.sessions.length} séances
-              </p>
-            </button>
+              <button onClick={() => setProgramActif(p.id)} className="min-w-0 flex-1 p-3 text-left">
+                <p className="flex items-center gap-2 font-semibold">
+                  <span className="truncate">{p.nom}</span>
+                  {p.statut === "actif" && <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] text-orange-700">Actif</span>}
+                </p>
+                <p className="text-xs text-neutral-500">
+                  {labelObjectif(p.objectif)} · {p.sessions.filter((s) => s.status === "faite").length}/{p.sessions.length} séances
+                </p>
+              </button>
+              <button
+                onClick={() => setProgrammeASupprimer(p)}
+                className="flex w-11 shrink-0 items-center justify-center text-neutral-400"
+                aria-label={`Supprimer le programme ${p.nom}`}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
+          {programs.length > 1 && <p className="text-[11px] text-neutral-400">Touche un programme pour le rendre actif.</p>}
         </div>
         {programmeActif && (
           <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
@@ -268,6 +281,36 @@ export default function ProfilPage() {
       )}
 
       <IndicateurSync />
+      {programmeASupprimer && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setProgrammeASupprimer(null)}>
+          <div
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+          >
+            <p className="font-semibold">Supprimer « {programmeASupprimer.nom} » ?</p>
+            <p className="mt-1 text-sm text-neutral-500">
+              Le programme et ses {programmeASupprimer.sessions.length} séances seront supprimés définitivement, y compris les séances faites (elles ne
+              compteront plus dans tes statistiques et ton XP). Action irréversible.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button onClick={() => setProgrammeASupprimer(null)} className="rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold">
+                Annuler
+              </button>
+              <button
+                onClick={() => {
+                  deleteProgram(programmeASupprimer.id);
+                  setProgrammeASupprimer(null);
+                }}
+                className="rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white"
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <p className="mt-2 text-center text-[11px] text-neutral-400">RenforceToi v{process.env.NEXT_PUBLIC_APP_VERSION} · application privée</p>
     </main>
   );

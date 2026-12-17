@@ -36,7 +36,7 @@ function estChargee(charge?: string): boolean {
 }
 
 export function computeVolume(programs: Program[]): VolumeStats {
-  const faites: Session[] = programs.filter((p) => p.statut !== "archive").flatMap((p) => p.sessions.filter((s) => s.status === "faite"));
+  const faites: Session[] = programs.flatMap((p) => p.sessions.filter((s) => s.status === "faite"));
   const parEx = new Map<string, ExerciceVolume>();
   const parType = new Map<ExerciseType, number>();
   const parMuscle = new Map<string, number>();

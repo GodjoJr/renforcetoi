@@ -155,3 +155,12 @@ create policy "donnees: création de sa ligne" on donnees_utilisateur
 drop policy if exists "donnees: modification de sa ligne" on donnees_utilisateur;
 create policy "donnees: modification de sa ligne" on donnees_utilisateur
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------
+-- Droits d'accès : ce projet Supabase n'accorde pas automatiquement les
+-- privilèges sur les nouvelles tables. Sans ces GRANT, l'API renvoie
+-- « permission denied » (code 42501) même avec les policies RLS.
+-- ---------------------------------------------------------------------
+grant select, insert, update on public.donnees_utilisateur to authenticated;
+grant select, insert, update, delete on public.donnees_utilisateur to service_role;
+grant select, insert, update, delete on public.codes_utilises to service_role;

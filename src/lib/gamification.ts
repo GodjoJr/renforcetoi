@@ -107,7 +107,8 @@ export interface GamiStats {
 }
 
 function allSessions(programs: Program[]): Session[] {
-  return programs.filter((p) => p.statut !== "archive").flatMap((p) => p.sessions);
+  // Programme mis de côté (archivé) : ses séances faites comptent toujours, ses séances restantes non.
+  return programs.flatMap((p) => (p.statut === "archive" ? p.sessions.filter((s) => s.status === "faite") : p.sessions));
 }
 
 export function computeStats(programs: Program[], extras?: ExtrasCodes, today = todayISO()): GamiStats {

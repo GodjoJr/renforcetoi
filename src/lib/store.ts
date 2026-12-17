@@ -28,6 +28,8 @@ interface Store extends AppState {
   setHydrated: () => void;
   createProgram: (params: Parameters<typeof generateProgram>[0], nom?: string) => Program;
   setProgramActif: (id: string) => void;
+  /** Supprime un programme et ses séances ; si c'était le programme actif, le plus récent restant le devient. */
+  deleteProgram: (id: string) => void;
   moveSession: (sessionId: string, newDate: string) => void;
   swapSessions: (idA: string, idB: string) => void;
   /** Change la durée visée des séances et recalcule celles qui restent à faire. */
@@ -101,13 +103,33 @@ export const useStore = create<Store>()(
         const program = generateProgram({ avecCharge: get().profile.chargeActivee, ...params });
         if (nom) program.nom = nom;
         set((state) => ({
-          programs: [...state.programs, program],
+          // Un seul programme actif : les autres sont mis de côté (leurs séances faites restent dans les stats).
+          programs: [...state.programs.map((p) => (p.statut === "actif" ? { ...p, statut: "archive" as const } : p)), program],
           programActifId: program.id,
         }));
         return program;
       },
 
-      setProgramActif: (id) => set({ programActifId: id }),
+      setProgramActif: (id) =>
+        set((state) => ({
+          programActifId: id,
+          programs: state.programs.map((p) =>
+            p.id === id ? { ...p, statut: "actif" as const } : p.statut === "actif" ? { ...p, statut: "archive" as const } : p
+          ),
+        })),
+
+      deleteProgram: (id) =>
+        set((state) => {
+          const supprime = state.programs.find((p) => p.id === id);
+          let programs = state.programs.filter((p) => p.id !== id);
+          let programActifId = state.programActifId === id ? null : state.programActifId;
+          if (supprime?.statut === "actif" && programs.length > 0) {
+            const suivant = [...programs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+            programs = programs.map((p) => (p.id === suivant.id ? { ...p, statut: "actif" as const } : p));
+            programActifId = suivant.id;
+          }
+          return { programs, programActifId };
+        }),
 
       moveSession: (sessionId, newDate) =>
         set((state) => ({

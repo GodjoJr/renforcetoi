@@ -22,7 +22,7 @@ export default function CarteRegularite({ programs }: { programs: Program[] }) {
   const today = todayISO();
   const { colonnes, mois } = useMemo(() => {
     const parJour = new Map<string, { faites: number; prevues: number }>();
-    for (const s of programs.filter((p) => p.statut !== "archive").flatMap((p) => p.sessions)) {
+    for (const s of programs.flatMap((p) => (p.statut === "archive" ? p.sessions.filter((x) => x.status === "faite") : p.sessions))) {
       const jour = s.status === "faite" ? s.dateRealisation ?? s.date : s.date;
       const e = parJour.get(jour) ?? { faites: 0, prevues: 0 };
       if (s.status === "faite") e.faites++;
