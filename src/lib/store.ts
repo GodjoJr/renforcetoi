@@ -37,6 +37,7 @@ function defaultProfile(): UserProfile {
     notificationsActivees: true,
     heureRappel: "18:00",
     chargeActivee: true,
+    avatarId: "renard",
   };
 }
 

@@ -125,6 +125,7 @@ export interface UserProfile {
   notificationsActivees: boolean;
   heureRappel: string; // "HH:mm"
   chargeActivee: boolean; // utiliser des charges additionnelles (haltères, élastiques...) ou rester au poids du corps
+  avatarId: string; // identifiant d'avatar choisi dans AVATAR_OPTIONS (voir src/lib/avatars.ts)
 }
 
 export interface AppState {

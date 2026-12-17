@@ -4,6 +4,7 @@ import { useStore, getProchaineSession } from "@/lib/store";
 import { labelObjectif } from "@/lib/programGenerator";
 import SessionCard from "@/components/SessionCard";
 import { Flame, Target, Plus } from "lucide-react";
+import { getAvatar } from "@/lib/avatars";
 
 export default function AccueilPage() {
   const { profile, programs } = useStore();
@@ -30,9 +31,17 @@ export default function AccueilPage() {
   return (
     <main className="px-4 pt-6">
       <header className="mb-6 flex items-center justify-between">
-        <div>
-          <p className="text-sm text-neutral-500">Bonjour</p>
-          <h1 className="text-2xl font-bold">{profile.prenom} 👋</h1>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/profil"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl ${getAvatar(profile.avatarId).bg}`}
+          >
+            {getAvatar(profile.avatarId).emoji}
+          </Link>
+          <div>
+            <p className="text-sm text-neutral-500">Bonjour</p>
+            <h1 className="text-2xl font-bold">{profile.prenom}</h1>
+          </div>
         </div>
         <div className="flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1.5 text-orange-700">
           <Flame size={16} />

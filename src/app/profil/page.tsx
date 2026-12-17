@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { labelObjectif } from "@/lib/programGenerator";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
 import { Bell, Plus, Award, Dumbbell, LogOut } from "lucide-react";
 
@@ -11,6 +12,8 @@ export default function ProfilPage() {
   const router = useRouter();
   const { profile, programs, updateProfile, setProgramActif } = useStore();
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
+  const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
+  const avatar = getAvatar(profile.avatarId);
   const supabaseActif = Boolean(getSupabaseClient());
 
   async function handleDeconnexion() {
@@ -28,16 +31,43 @@ export default function ProfilPage() {
 
       <section className="mb-6 rounded-2xl bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-violet-500 text-xl font-bold text-white">
-            {profile.prenom.charAt(0)}
-          </div>
+          <button
+            onClick={() => setChoixAvatarOuvert((v) => !v)}
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-2xl ${avatar.bg}`}
+            aria-label="Changer d'avatar"
+          >
+            {avatar.emoji}
+          </button>
           <div>
             <p className="font-semibold">{profile.prenom}</p>
             <p className="text-xs text-neutral-500">
               Membre depuis {new Date(profile.dateInscription).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
             </p>
+            <button onClick={() => setChoixAvatarOuvert((v) => !v)} className="mt-0.5 text-xs font-semibold text-orange-600">
+              Changer d&apos;avatar
+            </button>
           </div>
         </div>
+
+        {choixAvatarOuvert && (
+          <div className="mt-4 grid grid-cols-6 gap-2 border-t border-neutral-100 pt-4">
+            {AVATAR_OPTIONS.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => {
+                  updateProfile({ avatarId: a.id });
+                  setChoixAvatarOuvert(false);
+                }}
+                className={`flex aspect-square items-center justify-center rounded-full text-xl ${a.bg} ${
+                  a.id === profile.avatarId ? "ring-2 ring-offset-2 ring-neutral-800" : ""
+                }`}
+                aria-label={a.id}
+              >
+                {a.emoji}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="mb-6">
