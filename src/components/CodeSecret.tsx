@@ -13,8 +13,7 @@ export default function CodeSecret() {
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [fete, setFete] = useState(0);
 
-  async function valider(e: React.FormEvent) {
-    e.preventDefault();
+  async function valider() {
     const saisi = code.trim().toUpperCase().replace(/\s+/g, "");
     if (!saisi) return;
     if (codesActives.some((c) => c.code === saisi)) {
@@ -49,8 +48,22 @@ export default function CodeSecret() {
         <Gift size={16} /> Code secret
       </h2>
       <p className="mb-3 text-xs text-neutral-400">Tu as reçu un code ? Saisis-le pour débloquer une surprise.</p>
-      <form onSubmit={valider} className="flex gap-2">
+      {/* Pas de <form> ni d'indice « identifiant/mot de passe » : sinon Safari et les
+          gestionnaires de mots de passe prennent ce champ pour un mot de passe
+          et y proposent ou y enregistrent les identifiants du compte. */}
+      <div className="flex gap-2">
         <input
+          type="text"
+          name="code-cadeau"
+          id="code-cadeau"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") valider();
+          }}
+          autoCorrect="off"
+          spellCheck={false}
+          data-1p-ignore
+          data-lpignore="true"
+          data-form-type="other"
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="NOEL2026"
@@ -59,10 +72,10 @@ export default function CodeSecret() {
           autoComplete="off"
           maxLength={64}
         />
-        <button disabled={enCours || !code.trim()} className="rounded-xl bg-neutral-800 px-4 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="button" onClick={valider} disabled={enCours || !code.trim()} className="rounded-xl bg-neutral-800 px-4 text-sm font-semibold text-white disabled:opacity-50">
           {enCours ? "..." : "Valider"}
         </button>
-      </form>
+      </div>
       {message && (
         <p className={`mt-2 rounded-lg p-2 text-xs ${message.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>{message.texte}</p>
       )}
