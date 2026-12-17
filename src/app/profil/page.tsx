@@ -266,7 +266,7 @@ export default function ProfilPage() {
         </button>
       )}
 
-      <p className="mt-6 text-center text-[11px] text-neutral-400">RenforceToi · application privée</p>
+      <p className="mt-6 text-center text-[11px] text-neutral-400">RenforceToi v{process.env.NEXT_PUBLIC_APP_VERSION} · application privée</p>
     </main>
   );
 }
