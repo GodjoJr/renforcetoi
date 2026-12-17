@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
+import AdminCodes from "@/components/AdminCodes";
 
 interface Utilisateur {
   id: string;
@@ -162,6 +163,8 @@ export default function AdminPage() {
           </li>
         ))}
       </ul>
+
+      <AdminCodes />
 
       {confirmation && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => !enCours && setConfirmation(null)}>

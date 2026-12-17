@@ -169,3 +169,19 @@ grant select, insert, update, delete on public.codes_utilises to service_role;
 -- qu'un compte remplisse la base.
 alter table donnees_utilisateur drop constraint if exists donnees_taille_max;
 alter table donnees_utilisateur add constraint donnees_taille_max check (pg_column_size(donnees) < 5000000);
+
+-- ---------------------------------------------------------------------
+-- Codes secrets gérés depuis la page /admin (remplace la variable
+-- d'environnement CODES_SECRETS, qui reste lue en secours).
+-- recompenses : liste de "avatar:<id>", "cadre:<id>" ou "xp:<nombre>".
+-- Accès réservé au serveur (clé de service) : RLS activée sans policy.
+-- ---------------------------------------------------------------------
+create table if not exists codes_secrets (
+  code text primary key check (code ~ '^[A-Z0-9_-]{3,32}$'),
+  recompenses text[] not null check (cardinality(recompenses) between 1 and 10),
+  actif boolean not null default true,
+  cree_le timestamptz not null default now(),
+  cree_par uuid references auth.users(id) on delete set null
+);
+alter table codes_secrets enable row level security;
+grant select, insert, update, delete on public.codes_secrets to service_role;

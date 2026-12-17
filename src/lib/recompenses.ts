@@ -46,3 +46,32 @@ export function extrasDepuisCodes(codes: CodeActive[] | undefined): ExtrasCodes 
   }
   return extras;
 }
+
+// ---------- Catalogue (sélecteur de l'admin) ----------
+export interface ElementCatalogue {
+  valeur: string; // "avatar:lion", "cadre:or", "xp:500"
+  libelle: string;
+  groupe: "Avatars" | "Cadres" | "XP bonus";
+  emoji: string;
+}
+
+export const MONTANTS_XP = [100, 200, 300, 500, 1000, 2000];
+
+export function catalogueRecompenses(): ElementCatalogue[] {
+  return [
+    ...AVATAR_OPTIONS.map((a) => ({
+      valeur: `avatar:${a.id}`,
+      libelle: `Avatar ${a.id}${a.exclusif ? " (exclusif)" : ""}`,
+      groupe: "Avatars" as const,
+      emoji: a.emoji,
+    })),
+    ...CADRES.filter((c) => c.id !== "aucun").map((c) => ({ valeur: `cadre:${c.id}`, libelle: `Cadre ${c.nom}`, groupe: "Cadres" as const, emoji: "🖼️" })),
+    ...MONTANTS_XP.map((x) => ({ valeur: `xp:${x}`, libelle: `${x} XP bonus`, groupe: "XP bonus" as const, emoji: "⚡" })),
+  ];
+}
+
+export const FORMAT_CODE = /^[A-Z0-9_-]{3,32}$/;
+
+export function normaliserCode(code: string): string {
+  return code.trim().toUpperCase().replace(/\s+/g, "");
+}

@@ -1,47 +1,29 @@
 import { NextResponse } from "next/server";
-import { parseRecompense } from "@/lib/recompenses";
+import { normaliserCode } from "@/lib/recompenses";
+import { trouverCode } from "@/lib/codesSecrets";
 import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-// Les codes secrets sont définis dans la variable d'environnement CODES_SECRETS,
-// au format : CODE=recompense[+recompense...] séparés par des points-virgules.
-// Exemple : CODES_SECRETS="NOEL2026=avatar:renne+xp:200;BIENVENUE=xp:100"
-// Pour ajouter un code : modifier la variable dans Vercel puis redéployer.
-//
+// Codes secrets : gérés depuis /admin (table codes_secrets), voir src/lib/codesSecrets.ts.
 // Chaque code ne peut être utilisé qu'une fois par compte (tous appareils
-// confondus) ; plusieurs comptes peuvent utiliser le même code. L'utilisation est enregistrée dans la
-// table Supabase `codes_utilises` (voir supabase/schema.sql).
-function lireCodes(): Map<string, string[]> {
-  const codes = new Map<string, string[]>();
-  for (const entree of (process.env.CODES_SECRETS ?? "").split(";")) {
-    const [code, recompenses] = entree.split("=");
-    if (!code?.trim() || !recompenses) continue;
-    const valides = recompenses.split("+").map((r) => r.trim()).filter((r) => parseRecompense(r));
-    if (valides.length) codes.set(normaliser(code), valides);
-  }
-  return codes;
-}
-
-function normaliser(code: string): string {
-  return code.trim().toUpperCase().replace(/\s+/g, "");
-}
+// confondus) ; l'utilisation est enregistrée dans la table codes_utilises.
 
 export async function POST(request: Request) {
   let code = "";
   try {
-    code = normaliser(String((await request.json()).code ?? ""));
+    code = normaliserCode(String((await request.json()).code ?? ""));
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
   if (!code || code.length > 64) return NextResponse.json({ error: "Code invalide." }, { status: 400 });
 
-  const recompenses = lireCodes().get(code);
-  if (!recompenses) return NextResponse.json({ error: "Ce code n'existe pas." }, { status: 404 });
-
   const supabase = await getSupabaseServerClient();
   const admin = await getSupabaseAdminClient();
   if (!supabase || !admin) return NextResponse.json({ error: "Les codes ne sont pas disponibles sur ce serveur." }, { status: 503 });
+
+  const recompenses = await trouverCode(admin, code);
+  if (!recompenses || recompenses.length === 0) return NextResponse.json({ error: "Ce code n'existe pas." }, { status: 404 });
 
   const {
     data: { user },

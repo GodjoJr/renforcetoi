@@ -1,8 +1,10 @@
 import type { GamiStats } from "./gamification";
+import { libelleSeances, seancesRequises } from "./parcours";
 
-// Cadres décoratifs autour de l'avatar, débloqués comme récompenses.
-// Tous s'obtiennent en moins de 3 mois avec 2 séances par semaine, et peuvent
-// aussi être offerts par code secret (récompense "cadre:<id>").
+// Cadres décoratifs autour de l'avatar, débloqués comme récompenses au fil des
+// séances (parcours alterné avec les avatars, voir parcours.ts), ou offerts
+// par code secret (récompense "cadre:<id>"). Les conditions écrites ci-dessous
+// sont remplacées par celles du parcours.
 
 export interface Cadre {
   id: string;
@@ -98,6 +100,15 @@ export const CADRES: Cadre[] = [
     test: (s) => s.niveau.niveau >= 20,
   },
 ];
+
+// Déblocage : parcours commun avatars / cadres, une récompense par séance (voir parcours.ts).
+for (const c of CADRES) {
+  const n = seancesRequises("cadre", c.id);
+  if (n !== null) {
+    c.label = libelleSeances(n);
+    c.test = (s) => s.total >= n;
+  }
+}
 
 export function getCadre(id: string | undefined): Cadre {
   return CADRES.find((c) => c.id === id) ?? CADRES[0];

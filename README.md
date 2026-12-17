@@ -141,7 +141,7 @@ convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
    Ce format fonctionne quel que soit le navigateur qui ouvre le lien (utile sur iPhone, où le lien s'ouvre dans Safari et non dans l'app installée). Avec le modèle par défaut, le lien doit être ouvert dans le navigateur où la demande a été faite.
 
 ## Administration
-- Page `/admin` (lien « Administration » dans le Profil, visible uniquement pour les admins) : liste des comptes, blocage/déblocage, suppression, envoi d'un email de réinitialisation du mot de passe.
+- Page `/admin` (lien « Administration » dans le Profil, visible uniquement pour les admins) : liste des comptes, blocage/déblocage, suppression, envoi d'un email de réinitialisation du mot de passe, et gestion des codes secrets (création à la volée avec un sélecteur de récompenses, activation/désactivation, suppression, nombre d'utilisations). Les codes sont stockés dans la table `codes_secrets` ; la variable `CODES_SECRETS` n'est plus nécessaire (encore lue en secours).
 - Le rôle admin ne s'attribue que par SQL (voir la fin de `supabase/schema.sql`), puis en se déconnectant/reconnectant.
 - Un compte bloqué ne peut plus se connecter ; s'il était connecté, il est déconnecté dès qu'il ouvre ou revient sur l'app.
 - Un admin ne peut ni se bloquer ni se supprimer, et les comptes admin ne peuvent pas être bloqués ou supprimés depuis l'interface.

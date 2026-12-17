@@ -1,6 +1,7 @@
 import { Genre, Program, Session } from "@/types";
 import { AVATAR_OPTIONS, AvatarOption } from "./avatars";
 import { ExtrasCodes } from "./recompenses";
+import { PARCOURS, libelleSeances, seancesRequises } from "./parcours";
 
 // Toute la gamification est dérivée des séances (pas d'état stocké en plus) :
 // XP, niveau, série avec jetons de gel, défis, records et avatars débloqués
@@ -258,22 +259,13 @@ interface Deblocage {
   test: (s: GamiStats) => boolean;
 }
 
-// Tous les avatars s'obtiennent en moins de 3 mois avec 2 séances par semaine
-// (~24 séances), classés du plus rapide au plus long à obtenir.
-export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = {
-  lion: { label: "3 séances complétées", test: (s) => s.total >= 3 },
-  singe: { label: "Série de 3 séances", test: (s) => s.streakRecord >= 3 },
-  pieuvre: { label: "Atteindre le niveau 3", test: (s) => s.niveau.niveau >= 3 },
-  grenouille: { label: "1 semaine complète", test: (s) => s.semainesCompletes >= 1 },
-  pingouin: { label: "Gagner un jeton de gel", test: (s) => s.freezesGagnes >= 1 },
-  tortue: { label: "2 semaines complètes d'affilée", test: (s) => s.semainesCompletesConsecutivesMax >= 2 },
-  hibou: { label: "Série de 6 séances", test: (s) => s.streakRecord >= 6 },
-  loup: { label: "Atteindre le niveau 8", test: (s) => s.niveau.niveau >= 8 },
-  tigre: { label: "12 séances complétées", test: (s) => s.total >= 12 },
-  ours: { label: "4 semaines complètes", test: (s) => s.semainesCompletes >= 4 },
-  dauphin: { label: "Atteindre le niveau 12", test: (s) => s.niveau.niveau >= 12 },
-  licorne: { label: "20 séances complétées", test: (s) => s.total >= 20 },
-};
+// Avatars à débloquer : suivent le parcours commun avatars / cadres (voir parcours.ts).
+export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = Object.fromEntries(
+  PARCOURS.filter((e) => e.type === "avatar").map((e) => {
+    const n = seancesRequises("avatar", e.id)!;
+    return [e.id, { label: libelleSeances(n), test: (s: GamiStats) => s.total >= n }];
+  })
+);
 
 export function avatarDebloque(id: string, stats: GamiStats): boolean {
   if (stats.avatarsOfferts.has(id)) return true;
@@ -316,8 +308,7 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
 
 /** Avatars débloqués d'abord, puis les verrouillés du plus accessible au plus difficile. */
 export function avatarsTries(stats: GamiStats): { avatar: AvatarOption; debloque: boolean }[] {
-  const rang = Object.keys(AVATAR_DEBLOCAGES);
-  const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : AVATAR_DEBLOCAGES[id] ? rang.indexOf(id) + 1 : 0);
+  const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : seancesRequises("avatar", id) ?? 0);
   return AVATAR_OPTIONS.map((avatar) => ({ avatar, debloque: avatarDebloque(avatar.id, stats) })).sort(
     (a, b) => Number(b.debloque) - Number(a.debloque) || r(a.avatar.id) - r(b.avatar.id)
   );
