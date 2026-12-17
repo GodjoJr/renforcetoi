@@ -14,6 +14,7 @@ import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
+import IndicateurSync from "@/components/IndicateurSync";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
@@ -266,7 +267,8 @@ export default function ProfilPage() {
         </button>
       )}
 
-      <p className="mt-6 text-center text-[11px] text-neutral-400">RenforceToi v{process.env.NEXT_PUBLIC_APP_VERSION} · application privée</p>
+      <IndicateurSync />
+      <p className="mt-2 text-center text-[11px] text-neutral-400">RenforceToi v{process.env.NEXT_PUBLIC_APP_VERSION} · application privée</p>
     </main>
   );
 }

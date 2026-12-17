@@ -15,8 +15,16 @@ import { todayISO } from "./gamification";
 import { echanger, passerRetard, replanifier } from "./replanification";
 import { ajusterSeance } from "./ajustementSeance";
 
+/** Données synchronisées avec Supabase (voir src/lib/sync.ts). */
+export type DonneesSynchronisees = Pick<AppState, "profile" | "programs" | "programActifId">;
+
 interface Store extends AppState {
   hydrated: boolean;
+  /** Date de la dernière modification locale des données (null : rien de local à conserver). */
+  majLocale: string | null;
+  marquerModifie: () => void;
+  /** Remplace les données locales par celles du serveur, plus récentes. */
+  appliquerDonneesDistantes: (donnees: DonneesSynchronisees, modifieLe: string) => void;
   setHydrated: () => void;
   createProgram: (params: Parameters<typeof generateProgram>[0], nom?: string) => Program;
   setProgramActif: (id: string) => void;
@@ -79,6 +87,15 @@ export const useStore = create<Store>()(
       programActifId: null,
       hydrated: false,
       setHydrated: () => set({ hydrated: true }),
+      majLocale: null,
+      marquerModifie: () => set({ majLocale: new Date().toISOString() }),
+      appliquerDonneesDistantes: (d, modifieLe) =>
+        set({
+          profile: { ...defaultProfile(), ...d.profile },
+          programs: d.programs ?? [],
+          programActifId: d.programActifId ?? null,
+          majLocale: modifieLe,
+        }),
 
       createProgram: (params, nom) => {
         const program = generateProgram({ avecCharge: get().profile.chargeActivee, ...params });
@@ -216,13 +233,14 @@ export const useStore = create<Store>()(
             profile: { ...defaultProfile(), id: userId, ...(prenom ? { prenom } : {}) },
             programs: [],
             programActifId: null,
+            majLocale: null, // nouveau compte sur cet appareil : les données du serveur feront foi
           });
         } else if (prenom && current.prenom !== prenom) {
           set({ profile: { ...current, prenom } });
         }
       },
 
-      resetToGuest: () => set({ profile: defaultProfile(), programs: [], programActifId: null }),
+      resetToGuest: () => set({ profile: defaultProfile(), programs: [], programActifId: null, majLocale: null }),
     }),
     { name: "renforcetoi-storage" }
   )

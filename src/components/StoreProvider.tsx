@@ -4,6 +4,7 @@ import { useStore } from "@/lib/store";
 import { usePathname } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
+import SyncManager from "@/components/SyncManager";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
 const PAGES_PUBLIQUES = ["/login", "/reinitialiser"];
@@ -21,6 +22,7 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
   const [storeReady, setStoreReady] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [connecte, setConnecte] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
   const pathname = usePathname();
   const pagePublique = PAGES_PUBLIQUES.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const syncWithAuthUser = useStore((s) => s.syncWithAuthUser);
@@ -42,6 +44,7 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       setConnecte(!!session?.user);
+      setUserId(session?.user?.id ?? null);
       if (session?.user) {
         const prenomCompte = (session.user.user_metadata as { prenom?: string } | null)?.prenom;
         syncWithAuthUser(session.user.id, prenomCompte);
@@ -90,5 +93,10 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
       </div>
     );
   }
-  return <>{children}</>;
+  return (
+    <>
+      {userId && <SyncManager userId={userId} />}
+      {children}
+    </>
+  );
 }

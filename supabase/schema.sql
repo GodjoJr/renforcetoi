@@ -129,3 +129,29 @@ alter table codes_utilises enable row level security;
 -- Le changement est pris en compte à la prochaine connexion (ou au prochain
 -- renouvellement de session, au plus une heure).
 -- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- Synchronisation des données de l'application (voir src/lib/sync.ts)
+-- Une ligne par compte contenant l'état complet de l'app (profil,
+-- programmes, séances, feedbacks) en JSON. La version la plus récente
+-- l'emporte (horodatage de la dernière modification).
+-- Chaque compte ne peut lire et écrire QUE sa propre ligne (RLS).
+-- ---------------------------------------------------------------------
+create table if not exists donnees_utilisateur (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  donnees jsonb not null,
+  modifie_le timestamptz not null
+);
+alter table donnees_utilisateur enable row level security;
+
+drop policy if exists "donnees: lecture de sa ligne" on donnees_utilisateur;
+create policy "donnees: lecture de sa ligne" on donnees_utilisateur
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "donnees: création de sa ligne" on donnees_utilisateur;
+create policy "donnees: création de sa ligne" on donnees_utilisateur
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "donnees: modification de sa ligne" on donnees_utilisateur;
+create policy "donnees: modification de sa ligne" on donnees_utilisateur
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);

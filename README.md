@@ -145,3 +145,9 @@ convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
 - Le rôle admin ne s'attribue que par SQL (voir la fin de `supabase/schema.sql`), puis en se déconnectant/reconnectant.
 - Un compte bloqué ne peut plus se connecter ; s'il était connecté, il est déconnecté dès qu'il ouvre ou revient sur l'app.
 - Un admin ne peut ni se bloquer ni se supprimer, et les comptes admin ne peuvent pas être bloqués ou supprimés depuis l'interface.
+
+## Synchronisation des données
+- Les données de chaque compte (profil, programmes, séances, feedbacks) sont enregistrées dans la table Supabase `donnees_utilisateur` (à créer avec la section correspondante de `supabase/schema.sql`), en plus du stockage local.
+- À l'ouverture et à chaque retour sur l'app, la version la plus récente (locale ou serveur) l'emporte ; les modifications sont envoyées ~2 s après avoir été faites, et dès le retour du réseau.
+- Au premier lancement après la mise en place, les données déjà présentes sur l'appareil sont envoyées automatiquement.
+- Limite : si deux appareils modifient les données hors ligne en même temps, la dernière modification remplace l'autre (pas de fusion fine).
