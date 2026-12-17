@@ -129,13 +129,13 @@ alter table abonnements_push enable row level security;
 grant select, insert, update, delete on public.abonnements_push to service_role;
 grant select on public.donnees_utilisateur to service_role;
 
--- Tâche planifiée : appelle l'app toutes les 30 minutes pour envoyer les rappels.
+-- Tâche planifiée : appelle l'app toutes les 15 minutes pour envoyer les rappels.
 -- Remplacer l'URL et <RAPPELS_SECRET> par la valeur de la variable Vercel.
 --   create extension if not exists pg_cron;
 --   create extension if not exists pg_net;
 --   select cron.schedule(
 --     'rappels-renforcetoi',
---     '*/30 * * * *',
+--     '*/15 * * * *',
 --     $$ select net.http_post(
 --          url := 'https://renforcetoi.vercel.app/api/rappels',
 --          headers := jsonb_build_object('Authorization', 'Bearer <RAPPELS_SECRET>', 'Content-Type', 'application/json'),

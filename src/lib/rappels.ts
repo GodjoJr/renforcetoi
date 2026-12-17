@@ -4,7 +4,7 @@ import type { DonneesSynchronisees } from "./store";
 // Logique (sans réseau) des rappels push : quand envoyer, et quoi écrire.
 // Règle : au plus une notification par jour et par appareil, uniquement les
 // jours où une séance est prévue et pas encore faite, à partir de l'heure de
-// rappel choisie (la tâche passe toutes les 30 min : précision ±30 min).
+// rappel choisie (la tâche passe toutes les 15 min : précision ±15 min).
 
 /** Date (YYYY-MM-DD) et heure (HH:MM) locales dans un fuseau donné. */
 export function maintenantDans(fuseau: string, maintenant = new Date()): { date: string; heure: string } {

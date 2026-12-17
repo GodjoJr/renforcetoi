@@ -6,7 +6,7 @@ import type { DonneesSynchronisees } from "@/lib/store";
 
 export const runtime = "nodejs";
 
-// Appelée toutes les 30 min par la tâche pg_cron de Supabase (voir schema.sql).
+// Appelée toutes les 15 min par la tâche pg_cron de Supabase (voir schema.sql).
 // Protégée par un secret partagé (en-tête Authorization: Bearer <RAPPELS_SECRET>).
 export async function POST(request: Request) {
   const secret = process.env.RAPPELS_SECRET;

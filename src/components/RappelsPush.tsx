@@ -42,7 +42,7 @@ export default function RappelsPush() {
         <Bell size={16} /> Rappels d&apos;entraînement
       </h2>
       <p className="mb-3 text-xs text-neutral-400">
-        Une notification les jours de séance, à l&apos;heure choisie (à 30 min près), même quand l&apos;app est fermée. Jamais plus d&apos;une par jour.
+        Une notification les jours de séance, à l&apos;heure choisie (à 15 min près), même quand l&apos;app est fermée. Jamais plus d&apos;une par jour.
       </p>
 
       {etat === "installer" && (
