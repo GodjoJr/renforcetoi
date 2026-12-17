@@ -61,8 +61,21 @@ describe("progression rapide", () => {
     // le titre médaille dépend du calendrier (mois) : tous les autres doivent être obtenus
     expect(titresDe(s, "femme").length).toBeGreaterThanOrEqual(TITRES_POSSIBLES.length - 1);
     expect(s.total).toBeGreaterThanOrEqual(23);
-    expect(AVATAR_OPTIONS.filter((a) => !a.exclusif).every((a) => avatarDebloque(a.id, s))).toBe(true);
+    expect(AVATAR_OPTIONS.filter((a) => !a.exclusif && a.id !== "trophee").every((a) => avatarDebloque(a.id, s))).toBe(true);
     expect(CADRES.every((c) => cadreDebloque(c, s))).toBe(true);
     expect(JALONS.filter((j) => j.id !== "programme").every((j) => s.jalons.includes(j.id))).toBe(true);
+  });
+});
+
+describe("avatars", () => {
+  it("25 avatars, ordre commun → rare → non-animaux, trophée en fin de programme", async () => {
+    const { getAvatar, ANCIENS_AVATARS } = await import("@/lib/avatars");
+    expect(AVATAR_OPTIONS).toHaveLength(25);
+    expect(getAvatar("paon").id).toBe("poulpe");
+    expect(getAvatar("velo").id).toBe("trophee");
+    expect(Object.keys(ANCIENS_AVATARS).length).toBeGreaterThan(0);
+    const s = computeStats([programme()]);
+    expect(avatarDebloque("trophee", s)).toBe(false);
+    expect(avatarDebloque("trophee", { ...s, programmeTermine: true })).toBe(true);
   });
 });

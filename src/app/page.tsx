@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import BulleOeuf from "@/components/BulleOeuf";
 import { useShallow } from "zustand/react/shallow";
 import { Flame, Plus, Snowflake, Target } from "lucide-react";
 import clsx from "clsx";
@@ -50,6 +51,7 @@ export default function AccueilPage() {
 
   const d = (i: number) => ({ animationDelay: `${i * 70}ms` });
   const oeufEnAttente = !!profile.compagnon && !profile.compagnon.eclos;
+  const pastilleOeuf = useRef<HTMLSpanElement>(null);
   const heure = new Date().getHours();
   const salutation = heure < 5 ? "Bonne nuit" : heure < 12 ? "Bonjour" : heure < 18 ? "Bon après-midi" : "Bonsoir";
 
@@ -62,14 +64,7 @@ export default function AccueilPage() {
 
   return (
     <main className="px-4 pb-6 pt-6">
-      {/* Œuf pas encore éclos : bulle de BD bloquante qui montre la pastille du compagnon. */}
-      {oeufEnAttente && (
-        <>
-          <div className="fixed inset-0 z-[60] bg-black/55" aria-hidden="true" />
-        </>
-      )}
-      {/* En-tête : salutation selon l'heure, contexte du jour, devise personnelle */}
-      <header className={clsx("apparait mb-4", oeufEnAttente && "pointer-events-none relative z-[61]")} style={d(0)}>
+      <header className="apparait mb-4" style={d(0)}>
         <div className="flex items-center gap-3">
           <Link href="/profil" aria-label="Profil">
             <Avatar avatarId={profile.avatarId} cadreId={profile.cadreId} taille="sm" />
@@ -100,25 +95,14 @@ export default function AccueilPage() {
             )}
           </div>
           {profile.compagnon && (
-            <span className={clsx("relative", oeufEnAttente && "pointer-events-auto")}>
+            <span ref={pastilleOeuf} className="relative">
             <Link
               href="/compagnon"
               aria-label={profile.compagnon.eclos ? `Voir ${profile.compagnon.nom}` : "Voir mon œuf"}
-              className={clsx("flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe1d7]", oeufEnAttente && "relative z-[61] ring-4 ring-amber-400 px-secoue")}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe1d7]"
             >
               <Pixels rows={profile.compagnon.eclos ? ESPECES[profile.compagnon.espece].a : spriteOeuf(profile.compagnon.espece)} className="h-7 w-7" />
             </Link>
-          <div role="dialog" aria-label="Ton œuf va éclore" className="pop absolute -right-2 top-12 z-[61] w-60 text-left">
-            <div className="relative rounded-[22px] border-[3px] border-neutral-900 bg-white p-4 font-mono text-sm text-neutral-900 shadow-[4px_4px_0_#171717]">
-              <span className="absolute -top-[14px] right-[12px] h-0 w-0 border-x-[12px] border-b-[14px] border-x-transparent border-b-neutral-900" />
-              <span className="absolute -top-[9px] right-[15px] h-0 w-0 border-x-[9px] border-b-[11px] border-x-transparent border-b-white" />
-              <p className="font-bold">Crac… crac… 🥚</p>
-              <p className="mt-1 text-xs leading-relaxed">Ton œuf est sur le point d&apos;éclore ! Va vite le voir.</p>
-              <Link href="/compagnon" className="mt-3 block rounded-lg bg-neutral-900 py-2 text-center text-xs font-bold text-white">
-                Voir mon œuf →
-              </Link>
-            </div>
-          </div>
             </span>
           )}
           <div className="flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-orange-700" title="Série de séances">
@@ -222,6 +206,7 @@ export default function AccueilPage() {
 
         </>
       )}
+      {oeufEnAttente && <BulleOeuf cible={pastilleOeuf} espece={profile.compagnon!.espece} />}
     </main>
   );
 }

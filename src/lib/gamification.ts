@@ -1,5 +1,5 @@
 import { Genre, Program, Session } from "@/types";
-import { idAvatar, AVATAR_OPTIONS, AvatarOption } from "./avatars";
+import { idAvatar, AVATAR_TROPHEE, AVATAR_OPTIONS, AvatarOption } from "./avatars";
 import { ExtrasCodes } from "./recompenses";
 import { PARCOURS, libelleNiveau, niveauRequis } from "./parcours";
 import { defisDeLaSemaine, missionDuMois, XP_DEFI, type Defi, type Mission, type Medaille } from "./defis";
@@ -325,9 +325,11 @@ export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = Object.fromEntries(
     return [e.id, { label: libelleNiveau(n), test: (s: GamiStats) => s.niveau.niveau >= n }];
   })
 );
+AVATAR_DEBLOCAGES[AVATAR_TROPHEE] = { label: "Terminer un programme complet", test: (s: GamiStats) => s.programmeTermine };
 
 export function avatarDebloque(idBrut: string, stats: GamiStats): boolean {
   const id = idAvatar(idBrut) ?? idBrut;
+  if (id === AVATAR_TROPHEE) return stats.programmeTermine || stats.avatarsOfferts.has(id);
   if (stats.avatarsOfferts.has(id)) return true;
   if (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif) return false;
   const d = AVATAR_DEBLOCAGES[id];
@@ -367,7 +369,7 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
 
 /** Avatars débloqués d'abord, puis les verrouillés du plus accessible au plus difficile. */
 export function avatarsTries(stats: GamiStats): { avatar: AvatarOption; debloque: boolean }[] {
-  const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : niveauRequis("avatar", id) ?? 0);
+  const r = (id: string) => AVATAR_OPTIONS.findIndex((a) => a.id === id); // ordre de progression du tableau
   return AVATAR_OPTIONS.map((avatar) => ({ avatar, debloque: avatarDebloque(avatar.id, stats) }))
     .filter((a) => a.debloque || !a.avatar.cache)
     .sort(

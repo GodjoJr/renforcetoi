@@ -364,7 +364,7 @@ export default function ProfilPage() {
         onClick={() => window.dispatchEvent(new Event("renforcetoi:tutoriel"))}
         className="mt-3 w-full rounded-xl border border-neutral-200 bg-white py-3 text-sm font-medium text-neutral-600"
       >
-        🎓 {profile.tutoFait ? "Revoir le tutoriel" : "Faire le tutoriel (+100 XP et un avatar)"}
+        🎓 {profile.tutoFait ? "Refaire le tutoriel" : "Faire le tutoriel (+100 XP et un avatar)"}
       </button>
       {supabaseActif && <SignalerProbleme />}
       {supabaseActif && <SupprimerCompte />}
