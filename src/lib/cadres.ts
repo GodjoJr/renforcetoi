@@ -13,8 +13,10 @@ export interface Cadre {
   anneau?: string;
   /** Petites décorations réparties autour de l'anneau. */
   deco?: { emoji: string; nombre: number; arc?: [number, number] };
-  /** Reflet qui tourne lentement (diamant, arc-en-ciel). */
+  /** Reflet qui tourne lentement (métaux précieux, diamant, arc-en-ciel). */
   brillant?: boolean;
+  /** Animation des décorations (voir globals.css). */
+  animDeco?: "battement" | "flamme" | "scintille" | "balance";
   label: string; // condition de déblocage affichée
   test: (s: GamiStats) => boolean;
 }
@@ -33,6 +35,7 @@ export const CADRES: Cadre[] = [
     nom: "Feuillage",
     anneau: "conic-gradient(#3f7d3a, #8bc34a, #2e6b2a, #a5d66b, #3f7d3a)",
     deco: { emoji: "🍃", nombre: 8 },
+    animDeco: "balance",
     label: "5 séances complétées",
     test: (s) => s.total >= 5,
   },
@@ -48,6 +51,7 @@ export const CADRES: Cadre[] = [
     nom: "Flammes",
     anneau: "conic-gradient(#b91c1c, #f97316, #facc15, #f97316, #b91c1c)",
     deco: { emoji: "🔥", nombre: 5, arc: [30, 150] },
+    animDeco: "flamme",
     label: "Série de 6 séances",
     test: (s) => s.streakRecord >= 6,
   },
@@ -55,7 +59,8 @@ export const CADRES: Cadre[] = [
     id: "coeurs",
     nom: "Petits cœurs",
     anneau: "conic-gradient(#f472b6, #fecdd3, #ec4899, #fbcfe8, #f472b6)",
-    deco: { emoji: "❤️", nombre: 8 },
+    deco: { emoji: "❤️", nombre: 4 },
+    animDeco: "battement",
     label: "2 semaines complètes d'affilée",
     test: (s) => s.semainesCompletesConsecutivesMax >= 2,
   },
@@ -63,6 +68,7 @@ export const CADRES: Cadre[] = [
     id: "or",
     nom: "Or",
     anneau: "conic-gradient(#b8860b, #fff3b0, #c99a06, #ffe27a, #b8860b)",
+    brillant: true,
     label: "Atteindre le niveau 10",
     test: (s) => s.niveau.niveau >= 10,
   },
@@ -79,6 +85,7 @@ export const CADRES: Cadre[] = [
     nom: "Couronne de laurier",
     anneau: "conic-gradient(#a16207, #fde68a, #a16207)",
     deco: { emoji: "🌿", nombre: 12, arc: [-50, 230] }, // couronne ouverte en haut
+    animDeco: "balance",
     label: "16 séances complétées (Ave, César !)",
     test: (s) => s.total >= 16,
   },
@@ -87,6 +94,7 @@ export const CADRES: Cadre[] = [
     nom: "Étoiles",
     anneau: "conic-gradient(#1e1b4b, #6366f1, #1e1b4b, #818cf8, #1e1b4b)",
     deco: { emoji: "⭐", nombre: 6 },
+    animDeco: "scintille",
     label: "Atteindre le niveau 15",
     test: (s) => s.niveau.niveau >= 15,
   },
@@ -95,6 +103,7 @@ export const CADRES: Cadre[] = [
     nom: "Diamant",
     anneau: "conic-gradient(#7dd3fc, #ffffff, #a78bfa, #e0f2fe, #67e8f9, #ffffff, #7dd3fc)",
     deco: { emoji: "✨", nombre: 4 },
+    animDeco: "scintille",
     brillant: true,
     label: "Atteindre le niveau 20",
     test: (s) => s.niveau.niveau >= 20,

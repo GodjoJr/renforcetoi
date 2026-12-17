@@ -85,7 +85,7 @@ export default function SessionCard({
       {contenu}
     </button>
   ) : (
-    <Link href={`/entrainement/${session.id}`} className={clsx(classe, "hover:shadow-md")}>
+    <Link href={`/entrainement/seance?id=${session.id}`} className={clsx(classe, "hover:shadow-md")}>
       {contenu}
     </Link>
   );

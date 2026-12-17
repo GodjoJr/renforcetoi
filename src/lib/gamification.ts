@@ -139,7 +139,23 @@ function allSessions(programs: Program[]): Session[] {
   return programs.flatMap((p) => (p.statut === "archive" ? p.sessions.filter((s) => s.status === "faite") : p.sessions));
 }
 
+// Cache : le store remplace le tableau `programs` à chaque modification (immuable).
+// Tant qu'il ne change pas, le résultat est réutilisé entre les écrans et les rendus,
+// ce qui garde l'app fluide même avec des années d'historique.
+const cacheStats = new WeakMap<Program[], Map<string, GamiStats>>();
+
 export function computeStats(programs: Program[], extras?: ExtrasCodes, today = todayISO()): GamiStats {
+  const cle = `${today}|${extras?.bonusXp ?? 0}|${[...(extras?.avatars ?? [])].join()}|${[...(extras?.cadres ?? [])].join()}`;
+  let parCle = cacheStats.get(programs);
+  const deja = parCle?.get(cle);
+  if (deja) return deja;
+  const stats = calculerStats(programs, extras, today);
+  if (!parCle) cacheStats.set(programs, (parCle = new Map()));
+  parCle.set(cle, stats);
+  return stats;
+}
+
+function calculerStats(programs: Program[], extras: ExtrasCodes | undefined, today: string): GamiStats {
   const sessions = allSessions(programs).slice().sort((a, b) => a.date.localeCompare(b.date));
 
   // Série : séances faites d'affilée ; une séance manquée consomme un jeton de gel s'il y en a un.
@@ -274,9 +290,6 @@ export function avatarDebloque(id: string, stats: GamiStats): boolean {
   return !d || d.test(stats);
 }
 
-export function avatarsDebloques(stats: GamiStats): AvatarOption[] {
-  return AVATAR_OPTIONS.filter((a) => avatarDebloque(a.id, stats));
-}
 
 // ---------- Célébrations (différence avant / après une séance) ----------
 export interface Celebration {

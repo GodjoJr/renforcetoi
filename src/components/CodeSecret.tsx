@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { libelleRecompense } from "@/lib/recompenses";
-import Confettis from "@/components/Confettis";
+import dynamic from "next/dynamic";
+const Confettis = dynamic(() => import("@/components/Confettis"), { ssr: false });
 import { Gift } from "lucide-react";
 
 export default function CodeSecret() {

@@ -59,9 +59,9 @@ interface GenerationParams {
 export const DUREE_MAX_DEFAUT = 25;
 export const DUREES_POSSIBLES = [5, 10, 15, 20, 25, 30];
 
-/** Échauffement compté dans la durée : réduit pour les séances très courtes. */
+/** Minutes d'échauffement comptées dans la durée (échauffement guidé de 2 min 30 au maximum). */
 export function echauffementPour(dureeMax: number): number {
-  return dureeMax <= 10 ? 1 : dureeMax <= 15 ? 3 : 5;
+  return dureeMax <= 10 ? 1 : dureeMax <= 15 ? 2 : 3;
 }
 
 /** Durée estimée d'une séance en minutes : échauffement + temps d'effort + récupération. */

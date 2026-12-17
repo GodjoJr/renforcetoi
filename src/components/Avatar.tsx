@@ -56,7 +56,13 @@ export default function Avatar({
           className="pointer-events-none absolute leading-none"
           style={{ left: d.x, top: d.y, fontSize: t.deco, transform: `translate(-50%, -50%) rotate(${cadre.id === "laurier" || cadre.id === "feuilles" ? d.rot : 0}deg)` }}
         >
-          {cadre.deco!.emoji}
+          {/* L'animation est sur un élément interne pour ne pas écraser la rotation de placement. */}
+          <span
+            className={clsx("inline-block", cadre.animDeco && `anim-${cadre.animDeco}`)}
+            style={{ animationDelay: `${(i * 0.37) % 1.5}s` }}
+          >
+            {cadre.deco!.emoji}
+          </span>
         </span>
       ))}
     </span>

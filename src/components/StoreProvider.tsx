@@ -81,6 +81,13 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [connecte, authChecked]);
 
+  // Une fois connecté, demande au service worker de pré-charger toutes les pages
+  // de l'app (et leurs fichiers) pour qu'elle fonctionne ensuite hors ligne.
+  useEffect(() => {
+    if (!userId || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready.then((r) => r.active?.postMessage("precharger")).catch(() => {});
+  }, [userId]);
+
   const redirection = authChecked && !connecte && !pagePublique;
   useEffect(() => {
     if (redirection) naviguerEnRechargeant(`/login?next=${encodeURIComponent(pathname)}`);

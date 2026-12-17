@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { attenteRestante, ipDe, messageAttente, noterEchec, noterSucces } from "@/lib/tentatives";
 
 export const runtime = "nodejs";
 
@@ -35,10 +36,22 @@ export async function POST(request: Request) {
   const password = body.password ?? "";
   const inviteCode = body.inviteCode ?? "";
 
+  const admin = await getSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.json({ error: "Supabase n'est pas configuré sur ce serveur." }, { status: 503 });
+  }
+
+  // Délai progressif entre deux codes d'invitation erronés depuis la même adresse IP.
+  const cleTentative = `inscription:${ipDe(request)}`;
+  const attente = await attenteRestante(admin, cleTentative);
+  if (attente > 0) return NextResponse.json({ error: messageAttente(attente), attente }, { status: 429 });
+
   if (!safeEqual(inviteCode, inviteCodeEnv)) {
+    await noterEchec(admin, cleTentative);
     // Message volontairement générique pour ne pas aider un attaquant à deviner le code.
     return NextResponse.json({ error: "Code d'invitation ou informations invalides." }, { status: 403 });
   }
+  await noterSucces(admin, cleTentative);
   if (!prenom || prenom.length > 50) {
     return NextResponse.json({ error: "Prénom invalide." }, { status: 400 });
   }
@@ -47,11 +60,6 @@ export async function POST(request: Request) {
   }
   if (password.length < 8) {
     return NextResponse.json({ error: "Le mot de passe doit contenir au moins 8 caractères." }, { status: 400 });
-  }
-
-  const admin = await getSupabaseAdminClient();
-  if (!admin) {
-    return NextResponse.json({ error: "Supabase n'est pas configuré sur ce serveur." }, { status: 503 });
   }
 
   // Limite le nombre total de comptes (application strictement privée).

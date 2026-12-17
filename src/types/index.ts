@@ -104,7 +104,8 @@ export interface Session {
   feedbackApres?: FeedbackApres;
   dateInitiale?: string; // si déplacée, conserve la date d'origine
   dateRealisation?: string;
-  notesAdaptation?: string; // ajustement automatique décidé après la séance précédente
+  notesAdaptation?: string;
+  maj?: string; // date de dernière modification (fusion de la synchronisation) // ajustement automatique décidé après la séance précédente
   // Ajustement selon le ressenti d'avant séance : la version prévue est conservée
   // pour pouvoir y revenir ou recalculer si le ressenti est saisi à nouveau.
   exercisesPrevus?: SessionExercise[];
@@ -124,18 +125,12 @@ export interface Program {
   joursDisponibles: number[]; // 0 = dimanche ... 6 = samedi
   intensite: Intensite;
   dureeMaxMinutes?: number; // durée visée par séance (minutes, échauffement compris)
+  maj?: string; // date de dernière modification (fusion de la synchronisation)
   statut: "actif" | "termine" | "archive";
   sessions: Session[];
   createdAt: string;
 }
 
-export interface Badge {
-  id: string;
-  nom: string;
-  description: string;
-  emoji: string;
-  dateObtention: string;
-}
 
 export interface CodeActive {
   code: string;
@@ -149,16 +144,13 @@ export interface UserProfile {
   id: string;
   prenom: string;
   dateInscription: string;
-  streakActuelle: number;
-  streakRecord: number;
-  totalSeancesCompletees: number;
-  badges: Badge[];
   notificationsActivees: boolean;
   heureRappel: string; // "HH:mm"
   chargeActivee: boolean; // utiliser des charges additionnelles (haltères, élastiques...) ou rester au poids du corps
   genre?: Genre; // pour accorder les textes (titres de niveau, bilans…) ; absent = non renseigné
   codesActives?: CodeActive[]; // codes secrets déjà utilisés
-  statsMasquees?: string[]; // identifiants des blocs masqués sur la page Statistiques
+  statsMasquees?: string[];
+  maj?: string; // date de dernière modification du profil (fusion de la synchronisation) // identifiants des blocs masqués sur la page Statistiques
   cadreId?: string; // cadre décoratif autour de l'avatar (voir src/lib/cadres.ts)
   avatarId: string; // identifiant d'avatar choisi dans AVATAR_OPTIONS (voir src/lib/avatars.ts)
 }

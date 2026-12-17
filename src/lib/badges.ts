@@ -59,7 +59,17 @@ function totaux(programs: Program[]): Record<string, number> {
   return t;
 }
 
+const cacheBadges = new WeakMap<Program[], EtatBadge[]>();
+
 export function etatBadges(programs: Program[]): EtatBadge[] {
+  const deja = cacheBadges.get(programs);
+  if (deja) return deja;
+  const b = calculerBadges(programs);
+  cacheBadges.set(programs, b);
+  return b;
+}
+
+function calculerBadges(programs: Program[]): EtatBadge[] {
   const t = totaux(programs);
   const paliers: Palier[] = ["bronze", "argent", "or"];
   return FAMILLES.map((f) => {

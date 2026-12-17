@@ -7,7 +7,6 @@ import {
   Session,
   FeedbackAvant,
   FeedbackApres,
-  Badge,
   UserProfile,
 } from "@/types";
 import { generateProgram, adapterProchaineSeance, changerDureeMax } from "./programGenerator";
@@ -16,13 +15,19 @@ import { echanger, passerRetard, replanifier } from "./replanification";
 import { ajusterSeance, ContexteSeance } from "./ajustementSeance";
 
 /** Données synchronisées avec Supabase (voir src/lib/sync.ts). */
-export type DonneesSynchronisees = Pick<AppState, "profile" | "programs" | "programActifId">;
+export type DonneesSynchronisees = Pick<AppState, "profile" | "programs" | "programActifId"> & {
+  /** Programmes supprimés : id → date de suppression (pour propager la suppression aux autres appareils). */
+  suppressions?: Record<string, string>;
+};
 
 interface Store extends AppState {
   hydrated: boolean;
   /** Date de la dernière modification locale des données (null : rien de local à conserver). */
   majLocale: string | null;
+  suppressions: Record<string, string>;
   marquerModifie: () => void;
+  /** Horodate le profil, les programmes et les séances modifiés depuis l'état `avant`. */
+  horodaterChangements: (avant: DonneesSynchronisees) => void;
   /** Remplace les données locales par celles du serveur, plus récentes. */
   appliquerDonneesDistantes: (donnees: DonneesSynchronisees, modifieLe: string) => void;
   setHydrated: () => void;
@@ -74,34 +79,11 @@ function defaultProfile(): UserProfile {
     id: "anais",
     prenom: "Anaïs",
     dateInscription: new Date().toISOString(),
-    streakActuelle: 0,
-    streakRecord: 0,
-    totalSeancesCompletees: 0,
-    badges: [],
     notificationsActivees: true,
     heureRappel: "18:00",
     chargeActivee: true,
     avatarId: "renard",
   };
-}
-
-const BADGE_DEFS: { id: string; nom: string; description: string; emoji: string; seuil: number }[] = [
-  { id: "premiere_seance", nom: "Premier pas", description: "1ère séance complétée", emoji: "🥇", seuil: 1 },
-  { id: "cinq_seances", nom: "Sur la lancée", description: "5 séances complétées", emoji: "🔥", seuil: 5 },
-  { id: "dix_seances", nom: "Régularité", description: "10 séances complétées", emoji: "💪", seuil: 10 },
-  { id: "vingtcinq_seances", nom: "Pilier", description: "25 séances complétées", emoji: "🏆", seuil: 25 },
-  { id: "cinquante_seances", nom: "Inarrêtable", description: "50 séances complétées", emoji: "⭐", seuil: 50 },
-];
-
-function computeNewBadges(totalSeances: number, existing: Badge[]): Badge[] {
-  const existingIds = new Set(existing.map((b) => b.id));
-  const nouveaux: Badge[] = [];
-  for (const def of BADGE_DEFS) {
-    if (totalSeances >= def.seuil && !existingIds.has(def.id)) {
-      nouveaux.push({ id: def.id, nom: def.nom, description: def.description, emoji: def.emoji, dateObtention: new Date().toISOString() });
-    }
-  }
-  return nouveaux;
 }
 
 export const useStore = create<Store>()(
@@ -113,12 +95,26 @@ export const useStore = create<Store>()(
       hydrated: false,
       setHydrated: () => set({ hydrated: true }),
       majLocale: null,
+      suppressions: {},
       marquerModifie: () => set({ majLocale: new Date().toISOString() }),
+      horodaterChangements: (avant) =>
+        set((state) => {
+          const maintenant = new Date().toISOString();
+          const programs = state.programs.map((p) => {
+            const ancien = avant.programs.find((x) => x.id === p.id);
+            if (ancien === p) return p;
+            const sessions = p.sessions.map((s) => (ancien?.sessions.find((x) => x.id === s.id) === s ? s : { ...s, maj: maintenant }));
+            return { ...p, sessions, maj: maintenant };
+          });
+          const profile = state.profile === avant.profile ? state.profile : { ...state.profile, maj: maintenant };
+          return { programs, profile };
+        }),
       appliquerDonneesDistantes: (d, modifieLe) =>
         set({
           profile: { ...defaultProfile(), ...d.profile },
           programs: d.programs ?? [],
           programActifId: d.programActifId ?? null,
+          suppressions: d.suppressions ?? {},
           majLocale: modifieLe,
         }),
 
@@ -144,6 +140,7 @@ export const useStore = create<Store>()(
       deleteProgram: (id) =>
         set((state) => {
           const supprime = state.programs.find((p) => p.id === id);
+          const suppressions = { ...state.suppressions, [id]: new Date().toISOString() };
           let programs = state.programs.filter((p) => p.id !== id);
           let programActifId = state.programActifId === id ? null : state.programActifId;
           if (supprime?.statut === "actif" && programs.length > 0) {
@@ -151,7 +148,7 @@ export const useStore = create<Store>()(
             programs = programs.map((p) => (p.id === suivant.id ? { ...p, statut: "actif" as const } : p));
             programActifId = suivant.id;
           }
-          return { programs, programActifId };
+          return { programs, programActifId, suppressions };
         }),
 
       moveSession: (sessionId, newDate) =>
@@ -247,21 +244,8 @@ export const useStore = create<Store>()(
             };
             return adapterProchaineSeance(updated);
           });
-
-          const totalSeances = state.profile.totalSeancesCompletees + 1;
-          const nouveauxBadges = computeNewBadges(totalSeances, state.profile.badges);
-          const nouvelleStreak = state.profile.streakActuelle + 1;
-
-          return {
-            programs,
-            profile: {
-              ...state.profile,
-              totalSeancesCompletees: totalSeances,
-              streakActuelle: nouvelleStreak,
-              streakRecord: Math.max(state.profile.streakRecord, nouvelleStreak),
-              badges: [...state.profile.badges, ...nouveauxBadges],
-            },
-          };
+          // Série, total, badges : calculés à partir des séances (gamification.ts, badges.ts).
+          return { programs };
         });
       },
 
@@ -279,13 +263,14 @@ export const useStore = create<Store>()(
             programs: [],
             programActifId: null,
             majLocale: null, // nouveau compte sur cet appareil : les données du serveur feront foi
+            suppressions: {},
           });
         } else if (prenom && current.prenom !== prenom) {
           set({ profile: { ...current, prenom } });
         }
       },
 
-      resetToGuest: () => set({ profile: defaultProfile(), programs: [], programActifId: null, majLocale: null }),
+      resetToGuest: () => set({ profile: defaultProfile(), programs: [], programActifId: null, majLocale: null, suppressions: {} }),
     }),
     { name: "renforcetoi-storage" }
   )

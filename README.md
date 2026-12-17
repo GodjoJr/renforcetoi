@@ -148,6 +148,14 @@ convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
 
 ## Synchronisation des données
 - Les données de chaque compte (profil, programmes, séances, feedbacks) sont enregistrées dans la table Supabase `donnees_utilisateur` (à créer avec la section correspondante de `supabase/schema.sql`), en plus du stockage local.
-- À l'ouverture et à chaque retour sur l'app, la version la plus récente (locale ou serveur) l'emporte ; les modifications sont envoyées ~2 s après avoir été faites, et dès le retour du réseau.
+- À l'ouverture, à chaque retour sur l'app, au retour du réseau et ~2 s après chaque modification, la version locale et celle du serveur sont fusionnées élément par élément : pour chaque séance, programme et le profil, la modification la plus récente l'emporte. Les suppressions de programmes sont propagées.
 - Au premier lancement après la mise en place, les données déjà présentes sur l'appareil sont envoyées automatiquement.
-- Limite : si deux appareils modifient les données hors ligne en même temps, la dernière modification remplace l'autre (pas de fusion fine).
+- Limite : si la même séance est modifiée sur deux appareils hors ligne, la modification la plus récente l'emporte pour cette séance.
+
+## Mode hors ligne
+- Une fois connecté, le service worker (`public/sw.js`) pré-charge toutes les pages de l'app et leurs fichiers : l'app s'ouvre et fonctionne sans réseau (planning, séances, minuteur, stats).
+- Les modifications faites hors ligne restent sur l'appareil et sont synchronisées au retour du réseau ; un bandeau « Hors ligne » s'affiche en attendant.
+- La connexion, l'inscription, les codes secrets et l'administration nécessitent le réseau.
+
+## Version de Node
+Le projet utilise Node 22 (`.nvmrc`, champ `engines` de `package.json`, lu aussi par Vercel).

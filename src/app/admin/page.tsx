@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
-import AdminCodes from "@/components/AdminCodes";
+import dynamic from "next/dynamic";
+const AdminCodes = dynamic(() => import("@/components/AdminCodes"));
 
 interface Utilisateur {
   id: string;

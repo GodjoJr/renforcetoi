@@ -6,12 +6,17 @@ import { computeStats } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { computeVolume, alerteDouleur } from "@/lib/statsVolume";
 import CarteRegularite from "@/components/CarteRegularite";
-import { Records, BilanPartageable } from "@/components/RecordsEtBilan";
+import { Records } from "@/components/RecordsEtBilan";
 import { Volume, RepartitionTypes, Muscles, Exercices, AlerteDouleur } from "@/components/StatsVolume";
 import { Settings, X } from "lucide-react";
 import dynamic from "next/dynamic";
 
 // Recharts pèse lourd : chargé à part pour afficher le reste de la page tout de suite.
+// Bilan (dessin sur canvas) chargé à part : il est en bas de page.
+const BilanPartageable = dynamic(() => import("@/components/RecordsEtBilan").then((m) => m.BilanPartageable), {
+  ssr: false,
+  loading: () => <div className="mb-6 h-40 animate-pulse rounded-xl bg-white shadow-sm" />,
+});
 const Graphiques = dynamic(() => import("@/components/GraphiquesStats"), {
   ssr: false,
   loading: () => <div className="mb-6 h-60 animate-pulse rounded-xl bg-white shadow-sm" />,

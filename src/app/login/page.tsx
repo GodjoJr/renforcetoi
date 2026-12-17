@@ -1,10 +1,12 @@
 "use client";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import { Lock, UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
 import clsx from "clsx";
+
+const CLE_ECHECS = "renforcetoi-echecs-connexion";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -24,6 +26,33 @@ function LoginForm() {
   );
   const [chargement, setChargement] = useState(false);
 
+  // Délai progressif après un mot de passe erroné (1 s, 2 s, 4 s… max 60 s), sans limite d'essais.
+  // Côté serveur, Supabase applique en plus ses propres limites sur la connexion.
+  const [finAttente, setFinAttente] = useState(0);
+  const [, setTic] = useState(0);
+  const attente = Math.max(0, Math.ceil((finAttente - Date.now()) / 1000));
+  useEffect(() => {
+    try {
+      const { fin } = JSON.parse(localStorage.getItem(CLE_ECHECS) ?? "{}");
+      if (fin) setFinAttente(fin);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (attente <= 0) return;
+    const id = setInterval(() => setTic((t) => t + 1), 500);
+    return () => clearInterval(id);
+  }, [attente]);
+  function noterEchecConnexion() {
+    let echecs = 0;
+    try {
+      echecs = JSON.parse(localStorage.getItem(CLE_ECHECS) ?? "{}").echecs ?? 0;
+    } catch {}
+    echecs += 1;
+    const fin = Date.now() + Math.min(60, 2 ** (echecs - 1)) * 1000;
+    localStorage.setItem(CLE_ECHECS, JSON.stringify({ echecs, fin }));
+    setFinAttente(fin);
+  }
+
   if (!supabase) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-6">
@@ -41,6 +70,7 @@ function LoginForm() {
 
   async function handleConnexion(e: React.FormEvent) {
     e.preventDefault();
+    if (attente > 0) return;
     setErreur("");
     setChargement(true);
     const { data, error } = await supabase!.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
@@ -50,9 +80,11 @@ function LoginForm() {
       return;
     }
     if (error || !data.user) {
+      noterEchecConnexion();
       setErreur("Email ou mot de passe incorrect.");
       return;
     }
+    localStorage.removeItem(CLE_ECHECS);
     naviguerEnRechargeant(next);
   }
 
@@ -227,10 +259,16 @@ function LoginForm() {
 
           <button
             type="submit"
-            disabled={chargement}
+            disabled={chargement || (mode === "connexion" && attente > 0)}
             className="w-full rounded-xl bg-orange-500 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
-            {chargement ? "Veuillez patienter..." : mode === "connexion" ? "Se connecter" : "Créer mon compte"}
+            {chargement
+              ? "Veuillez patienter..."
+              : mode === "connexion"
+                ? attente > 0
+                  ? `Réessaie dans ${attente} s`
+                  : "Se connecter"
+                : "Créer mon compte"}
           </button>
           {mode === "connexion" && (
             <button

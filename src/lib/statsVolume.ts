@@ -35,7 +35,17 @@ function estChargee(charge?: string): boolean {
   return !!charge && !/poids du corps/i.test(charge);
 }
 
+const cacheVolume = new WeakMap<Program[], VolumeStats>(); // voir le cache de computeStats
+
 export function computeVolume(programs: Program[]): VolumeStats {
+  const deja = cacheVolume.get(programs);
+  if (deja) return deja;
+  const v = calculerVolume(programs);
+  cacheVolume.set(programs, v);
+  return v;
+}
+
+function calculerVolume(programs: Program[]): VolumeStats {
   const faites: Session[] = programs.flatMap((p) => p.sessions.filter((s) => s.status === "faite"));
   const parEx = new Map<string, ExerciceVolume>();
   const parType = new Map<ExerciseType, number>();

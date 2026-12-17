@@ -18,6 +18,11 @@ export default function IndicateurSync() {
           <Cloud size={12} /> Données synchronisées{heure ? ` à ${heure}` : ""}
         </>
       )}
+      {etat === "hors_ligne" && (
+        <>
+          <CloudOff size={12} /> Hors ligne : tes modifications seront envoyées au retour du réseau
+        </>
+      )}
       {etat === "erreur" && (
         <>
           <CloudOff size={12} /> Synchronisation impossible pour l&apos;instant, nouvel essai automatique

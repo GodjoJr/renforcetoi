@@ -127,7 +127,7 @@ export default function AccueilPage() {
 
           <section className="mt-6 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <p className="text-xl font-bold text-orange-600">{profile.totalSeancesCompletees}</p>
+              <p className="text-xl font-bold text-orange-600">{stats.total}</p>
               <p className="text-[11px] text-neutral-500">Séances au total</p>
             </div>
             <div className="rounded-xl bg-white p-3 text-center shadow-sm">
