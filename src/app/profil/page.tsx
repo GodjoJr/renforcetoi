@@ -1,11 +1,26 @@
 "use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { labelObjectif } from "@/lib/programGenerator";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Bell, Plus, Award, Dumbbell } from "lucide-react";
+import { Bell, Plus, Award, Dumbbell, LogOut } from "lucide-react";
 
 export default function ProfilPage() {
+  const router = useRouter();
   const { profile, programs, updateProfile, setProgramActif } = useStore();
+  const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
+  const supabaseActif = Boolean(getSupabaseClient());
+
+  async function handleDeconnexion() {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    setDeconnexionEnCours(true);
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <main className="px-4 pt-6">
@@ -110,6 +125,16 @@ export default function ProfilPage() {
           />
         </label>
       </section>
+
+      {supabaseActif && (
+        <button
+          onClick={handleDeconnexion}
+          disabled={deconnexionEnCours}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-60"
+        >
+          <LogOut size={16} /> {deconnexionEnCours ? "Déconnexion..." : "Se déconnecter"}
+        </button>
+      )}
 
       <p className="mt-6 text-center text-[11px] text-neutral-400">RenforceToi · application privée</p>
     </main>

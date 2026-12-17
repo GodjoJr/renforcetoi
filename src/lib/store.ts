@@ -21,6 +21,8 @@ interface Store extends AppState {
   saveFeedbackAvant: (sessionId: string, feedback: FeedbackAvant) => void;
   completeSession: (sessionId: string, feedback: FeedbackApres) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  syncWithAuthUser: (userId: string, prenom?: string) => void;
+  resetToGuest: () => void;
 }
 
 function defaultProfile(): UserProfile {
@@ -127,6 +129,25 @@ export const useStore = create<Store>()(
       },
 
       updateProfile: (patch) => set((state) => ({ profile: { ...state.profile, ...patch } })),
+
+      // Appelé à chaque changement de session Supabase. Si l'identifiant de
+      // compte diffère de celui déjà stocké localement (appareil partagé par
+      // plusieurs des 10-15 utilisatrices/utilisateurs de l'appli), on repart
+      // d'un état vierge pour ne jamais mélanger les données de deux comptes.
+      syncWithAuthUser: (userId, prenom) => {
+        const current = get().profile;
+        if (current.id !== userId) {
+          set({
+            profile: { ...defaultProfile(), id: userId, ...(prenom ? { prenom } : {}) },
+            programs: [],
+            programActifId: null,
+          });
+        } else if (prenom && current.prenom !== prenom) {
+          set({ profile: { ...current, prenom } });
+        }
+      },
+
+      resetToGuest: () => set({ profile: defaultProfile(), programs: [], programActifId: null }),
     }),
     { name: "renforcetoi-storage" }
   )

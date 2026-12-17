@@ -34,6 +34,7 @@ Ouvrez http://localhost:3000. L'application fonctionne immédiatement, sans conf
 - Gamification : badges de régularité, série (streak) de séances.
 - Rappels locaux via les notifications du navigateur (voir limites ci-dessous).
 - Profil avec gestion de plusieurs programmes.
+- Comptes utilisateurs avec connexion/inscription protégée par code d'invitation, limite de 15 comptes, et isolement des données entre comptes sur un appareil partagé (voir section Sécurité ci-dessous).
 
 ## Installer l'app sur l'écran d'accueil iPhone (PWA)
 
@@ -56,33 +57,62 @@ Les notifications pour les PWA installées nécessitent iOS 16.4 ou supérieur. 
 
 Le plan gratuit de Vercel suffit largement pour un usage privé à deux personnes.
 
-## Activer Supabase (optionnel, recommandé pour la persistance durable et le multi-appareils)
+## Comptes utilisateurs et sécurité (Supabase Auth)
 
-Par défaut, les données restent dans le navigateur (`localStorage`) : pratique pour démarrer, mais elles peuvent être perdues si le cache est vidé, et ne se synchronisent pas entre appareils.
+L'application est **privée et réservée à un petit groupe** (10 à 15 personnes maximum). L'accès est protégé par un compte (email + mot de passe) ; la création de compte nécessite en plus un **code d'invitation** que vous communiquez vous-même aux personnes autorisées.
+
+### Mise en place
 
 1. Créez un compte gratuit sur https://supabase.com et un nouveau projet.
-2. Dans l'éditeur SQL du projet, collez le contenu de `supabase/schema.sql` et exécutez-le. Cela crée les tables (profils, programmes, séances, badges) avec la sécurité au niveau ligne (RLS), pour que chaque utilisatrice ne voie que ses propres données.
-3. Dans Authentication > Providers, activez "Email".
-4. Récupérez l'URL et la clé "anon public" du projet (Project Settings > API).
-5. Copiez `.env.local.example` en `.env.local` et renseignez ces deux valeurs.
-6. Redéployez (ou relancez `npm run dev`).
+2. Dans l'éditeur SQL du projet, collez le contenu de `supabase/schema.sql` et exécutez-le. Cela crée les tables (profils, programmes, séances, badges) avec la sécurité au niveau ligne (RLS), pour que chaque compte ne puisse voir/modifier que ses propres données en base.
+3. Dans **Authentication > Sign In / Providers**, assurez-vous que seul "Email" est activé.
+4. Dans **Authentication > Settings**, **désactivez "Allow new users to sign up"** (ou équivalent selon la version du tableau de bord). C'est important : cela empêche quiconque de créer un compte directement via l'API publique Supabase. Dans cette application, **seule la route serveur `/api/auth/signup` peut créer des comptes**, après vérification du code d'invitation et de la limite de 15 comptes — cette route utilise la clé de service, qui n'est pas soumise à ce réglage.
+5. Récupérez l'URL du projet, la clé **anon public**, et la clé **service_role** (Project Settings > API — gardez cette dernière strictement secrète).
+6. Copiez `.env.local.example` en `.env.local` et renseignez :
+   - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (jamais exposée au navigateur, jamais commitée)
+   - `SIGNUP_INVITE_CODE` : une chaîne longue et aléatoire, par exemple générée avec `openssl rand -hex 16`
+   - `MAX_USERS` (par défaut 15)
+7. Sur Vercel, renseignez ces mêmes variables dans Project Settings > Environment Variables (ne mettez jamais `SUPABASE_SERVICE_ROLE_KEY` ou `SIGNUP_INVITE_CODE` dans un fichier commité).
+8. Redéployez (ou relancez `npm run dev`).
 
-Le plan gratuit Supabase (500 Mo de base de données, authentification incluse) est largement suffisant pour un usage privé à deux personnes, sans coût.
+### Comment ça fonctionne
 
-> Remarque : la version actuelle de l'application utilise le store local (`src/lib/store.ts`) pour toutes les écritures/lectures. Le client Supabase (`src/lib/supabaseClient.ts`) et le schéma SQL sont prêts à l'emploi ; brancher les deux (remplacer les appels au store Zustand par des appels Supabase) est la prochaine étape si vous souhaitez la persistance en base et le multi-appareils.
+- **Connexion** (`/login`) : email + mot de passe, via `supabase.auth.signInWithPassword` (client). Toutes les pages de l'application sont protégées par un middleware (`src/middleware.ts`) qui redirige vers `/login` toute personne sans session valide.
+- **Inscription** : le formulaire envoie prénom + email + mot de passe + code d'invitation à la route serveur `/api/auth/signup`. Cette route, exécutée uniquement côté serveur :
+  - compare le code d'invitation de façon à temps constant (protection contre les attaques par timing) ;
+  - refuse si 15 comptes (ou la valeur de `MAX_USERS`) existent déjà ;
+  - refuse les emails déjà utilisés et les mots de passe de moins de 8 caractères ;
+  - crée le compte via l'API d'administration Supabase (clé de service), jamais exposée au navigateur.
+- **Appareil partagé** : si deux personnes différentes se connectent successivement sur le même téléphone/ordinateur, l'application détecte le changement de compte et efface automatiquement les données locales de la personne précédente avant de charger celles de la nouvelle (voir `syncWithAuthUser` dans `src/lib/store.ts`) — aucune fuite de données entre comptes sur un appareil partagé.
+- **Déconnexion** : bouton dans l'onglet Profil (`supabase.auth.signOut()`), qui réinitialise aussi l'état local.
+- **Base de données** : chaque table (`programs`, `sessions`, `badges`, `profiles`) est protégée par des politiques RLS (`auth.uid()`), donc même en cas de bug applicatif, la base de données elle-même empêche un compte de lire ou modifier les données d'un autre.
+
+### Limites connues (à garder en tête)
+
+- Le quota de 15 comptes est vérifié par la route d'inscription, pas par une contrainte au niveau de la base — cela reste suffisant pour un usage interne/privé sans exposition publique du code d'invitation.
+- Il n'y a pas de limitation de débit (rate limiting) dédiée sur `/api/auth/signup` au-delà de celles, génériques, de Supabase/Vercel. Pour un groupe fermé de 10-15 personnes avec un code d'invitation gardé secret, le risque est faible ; évitez cependant de partager ce code publiquement.
+- Les programmes/séances restent aujourd'hui stockés en local (`localStorage`) par appareil, pas encore synchronisés dans les tables Supabase : deux appareils d'un même compte ne partagent pas encore l'historique d'entraînement. Le schéma SQL et les politiques RLS sont prêts pour cette évolution si vous la souhaitez.
+
+Le plan gratuit Supabase (500 Mo de base de données, authentification incluse) est largement suffisant pour 15 comptes, sans coût.
 
 ## Structure du projet
 
 ```
 src/
-  app/                  Pages (App Router) : accueil, planning, entrainement, statistiques, profil
-  components/           Composants réutilisables (navigation, cartes de séance, badges de type...)
+  middleware.ts          Protection des routes (redirige vers /login sans session valide)
+  app/
+    login/               Page de connexion / inscription (code d'invitation requis)
+    api/auth/signup/     Route serveur de création de compte (clé de service, limite de comptes)
+    page.tsx, planning/, entrainement/, statistiques/, profil/   Pages de l'application
+  components/            Composants réutilisables (navigation, cartes de séance, badges de type...)
   lib/
-    exerciseLibrary.ts  Bibliothèque d'exercices de renforcement
-    programGenerator.ts Algorithme de génération et d'adaptation des programmes
-    store.ts            État global de l'application (Zustand + localStorage)
-    supabaseClient.ts    Client Supabase (optionnel)
-  types/                 Types TypeScript du domaine
+    exerciseLibrary.ts   Bibliothèque d'exercices de renforcement
+    programGenerator.ts  Algorithme de génération et d'adaptation des programmes
+    store.ts             État global de l'application (Zustand + localStorage), synchronisé avec le compte connecté
+    supabase/client.ts   Client Supabase navigateur (singleton)
+    supabase/server.ts   Clients Supabase serveur (session + administration)
+  types/                  Types TypeScript du domaine
 public/
   manifest.json          Manifeste PWA
   sw.js                  Service worker (cache hors-ligne basique)
