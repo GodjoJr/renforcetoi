@@ -14,7 +14,7 @@ const TABS = [
 
 export default function BottomNav() {
   const pathname = usePathname();
-  if (pathname.startsWith("/login")) return null;
+  if (pathname.startsWith("/login") || pathname.startsWith("/reinitialiser")) return null;
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-md items-stretch justify-between px-2">

@@ -2,6 +2,7 @@ export interface AvatarOption {
   id: string;
   emoji: string;
   bg: string; // classe Tailwind de fond
+  exclusif?: boolean; // obtenable uniquement avec un code secret
 }
 
 // Panel fixe d'avatars (emoji animaux + fond coloré). Facile à étendre plus tard.
@@ -24,6 +25,13 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   { id: "pingouin", emoji: "🐧", bg: "bg-sky-900" },
   { id: "loup", emoji: "🐺", bg: "bg-slate-600" },
   { id: "dauphin", emoji: "🐬", bg: "bg-sky-400" },
+  // Exclusifs : uniquement via un code secret
+  { id: "renne", emoji: "🦌", bg: "bg-red-500", exclusif: true },
+  { id: "dragon", emoji: "🐉", bg: "bg-emerald-700", exclusif: true },
+  { id: "flamant", emoji: "🦩", bg: "bg-pink-400", exclusif: true },
+  { id: "papillon", emoji: "🦋", bg: "bg-indigo-400", exclusif: true },
+  { id: "paon", emoji: "🦚", bg: "bg-teal-600", exclusif: true },
+  { id: "phenix", emoji: "🐦‍🔥", bg: "bg-orange-600", exclusif: true },
 ];
 
 export function getAvatar(id: string | undefined): AvatarOption {

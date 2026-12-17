@@ -2,14 +2,19 @@
 import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 import { getExercise } from "@/lib/exerciseLibrary";
 import ExerciseTypeBadge from "@/components/ExerciseTypeBadge";
 import { formatDateLong } from "@/lib/utils";
 import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
 import { ChevronLeft, Clock, Play, CalendarClock } from "lucide-react";
 import clsx from "clsx";
+import Confettis, { feedbackValidation } from "@/components/Confettis";
+import { computeStats, celebrations, Celebration, titreNiveau } from "@/lib/gamification";
+import { extrasDepuisCodes } from "@/lib/recompenses";
+import { LIBELLE_AJUSTEMENT } from "@/lib/ajustementSeance";
 
-function Slider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function Slider({ label, value, onChange, bornes }: { label: string; value: number; onChange: (v: number) => void; bornes?: [string, string] }) {
   return (
     <div className="mb-4">
       <div className="mb-1 flex justify-between text-sm">
@@ -17,6 +22,12 @@ function Slider({ label, value, onChange }: { label: string; value: number; onCh
         <span className="font-semibold">{value}/5</span>
       </div>
       <input type="range" min={1} max={5} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-orange-500" />
+      {bornes && (
+        <div className="flex justify-between text-[10px] text-neutral-400">
+          <span>1 · {bornes[0]}</span>
+          <span>5 · {bornes[1]}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -24,15 +35,49 @@ function Slider({ label, value, onChange }: { label: string; value: number; onCh
 export default function SeanceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const { programs, saveFeedbackAvant, completeSession, moveSession } = useStore();
+  const { programs, saveFeedbackAvant, completeSession, moveSession, annulerAjustement } = useStore(
+    useShallow((s) => ({
+      programs: s.programs,
+      saveFeedbackAvant: s.saveFeedbackAvant,
+      completeSession: s.completeSession,
+      moveSession: s.moveSession,
+      annulerAjustement: s.annulerAjustement,
+    }))
+  );
 
   const session = useMemo(() => programs.flatMap((p) => p.sessions).find((s) => s.id === id), [programs, id]);
 
   const [etape, setEtape] = useState<"avant" | "en_cours" | "apres">(session?.feedbackAvant ? "en_cours" : "avant");
-  const [avant, setAvant] = useState<FeedbackAvant>({ fatigue: 5, sommeil: 5, motivation: 5, courbatures: 5 });
+  const [avant, setAvant] = useState<FeedbackAvant>({ sommeil: 5, motivation: 5, fatigue: 1, courbatures: 1 });
   const [apres, setApres] = useState<FeedbackApres>({ difficulte: 3, satisfaction: 3, douleur: 1, performance: "comme_prevu" });
   const [nouvelleDate, setNouvelleDate] = useState(session?.date ?? "");
   const [afficherDeplacement, setAfficherDeplacement] = useState(false);
+  const [bravo, setBravo] = useState<{ xp: number; niveau: string; messages: Celebration[] } | null>(null);
+
+  if (bravo) {
+    return (
+      <main className="flex min-h-[80dvh] flex-col items-center justify-center px-6 text-center">
+        <Confettis />
+        <p className="text-6xl">🎉</p>
+        <h1 className="mt-4 text-2xl font-bold">Séance validée !</h1>
+        <p className="mt-2 rounded-full bg-sky-100 px-4 py-1.5 text-sm font-bold text-sky-700">+{bravo.xp} XP</p>
+        <p className="mt-2 text-xs text-neutral-500">{bravo.niveau}</p>
+        {bravo.messages.length > 0 && (
+          <ul className="mt-6 w-full space-y-2">
+            {bravo.messages.map((m, i) => (
+              <li key={i} className="flex items-center gap-3 rounded-xl bg-white p-3 text-left text-sm font-medium shadow-sm">
+                <span className="text-2xl">{m.emoji}</span>
+                {m.texte}
+              </li>
+            ))}
+          </ul>
+        )}
+        <button onClick={() => router.push("/")} className="mt-8 w-full rounded-xl bg-neutral-800 py-3 text-sm font-semibold text-white">
+          Continuer
+        </button>
+      </main>
+    );
+  }
 
   if (!session) {
     return (
@@ -50,8 +95,17 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function terminer() {
+    const genre = useStore.getState().profile.genre;
+    const extras = extrasDepuisCodes(useStore.getState().profile.codesActives);
+    const avant = computeStats(useStore.getState().programs, extras);
     completeSession(session!.id, apres);
-    router.push("/entrainement");
+    const apresStats = computeStats(useStore.getState().programs, extras);
+    feedbackValidation();
+    setBravo({
+      xp: apresStats.xp - avant.xp,
+      niveau: `Niveau ${apresStats.niveau.niveau} · ${titreNiveau(apresStats.niveau.niveau, genre)}`,
+      messages: celebrations(avant, apresStats, genre),
+    });
   }
 
   function confirmerDeplacement() {
@@ -107,16 +161,53 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
       ) : etape === "avant" ? (
         <section className="mt-6">
           <h2 className="mb-3 font-semibold">Avant la séance, comment te sens-tu ?</h2>
-          <Slider label="Fatigue" value={avant.fatigue} onChange={(v) => setAvant({ ...avant, fatigue: v })} />
-          <Slider label="Qualité du sommeil" value={avant.sommeil} onChange={(v) => setAvant({ ...avant, sommeil: v })} />
-          <Slider label="Motivation" value={avant.motivation} onChange={(v) => setAvant({ ...avant, motivation: v })} />
-          <Slider label="Courbatures" value={avant.courbatures} onChange={(v) => setAvant({ ...avant, courbatures: v })} />
+          <Slider label="Qualité du sommeil" bornes={["très mauvaise", "excellente"]} value={avant.sommeil} onChange={(v) => setAvant({ ...avant, sommeil: v })} />
+          <Slider label="Motivation" bornes={["aucune", "à fond"]} value={avant.motivation} onChange={(v) => setAvant({ ...avant, motivation: v })} />
+          <Slider label="Fatigue" bornes={["aucune", "épuisement"]} value={avant.fatigue} onChange={(v) => setAvant({ ...avant, fatigue: v })} />
+          <Slider label="Courbatures" bornes={["aucune", "très fortes"]} value={avant.courbatures} onChange={(v) => setAvant({ ...avant, courbatures: v })} />
+          <p className="mb-3 text-xs text-neutral-400">La séance sera adaptée à tes réponses (répétitions, durées, séries, récupération).</p>
           <button onClick={demarrer} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 py-3 text-sm font-semibold text-white">
             <Play size={16} /> Démarrer la séance
           </button>
         </section>
       ) : etape === "en_cours" ? (
         <section className="mt-6 space-y-4">
+          {session.ajustementJour && (
+            <div
+              className={clsx(
+                "rounded-2xl p-4 text-sm",
+                session.ajustementJour.niveau === "boostee" ? "bg-emerald-50 text-emerald-900" : session.ajustementJour.niveau === "normale" ? "bg-neutral-100 text-neutral-700" : "bg-sky-50 text-sky-900"
+              )}
+            >
+              <p className="font-semibold">
+                {LIBELLE_AJUSTEMENT[session.ajustementJour.niveau]}
+                {session.dureePrevueMinutes && session.dureePrevueMinutes !== session.dureeEstimeeMinutes && (
+                  <span className="font-normal"> · {session.dureeEstimeeMinutes} min au lieu de {session.dureePrevueMinutes}</span>
+                )}
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+                {session.ajustementJour.messages.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              {session.exercisesPrevus && session.exercises !== session.exercisesPrevus && session.ajustementJour.niveau !== "normale" && (
+                <div className="mt-2 flex gap-3 text-xs font-semibold">
+                  <button onClick={() => annulerAjustement(session.id)} className="underline">
+                    Garder la séance prévue
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (session.feedbackAvant) setAvant(session.feedbackAvant);
+                      setEtape("avant");
+                    }}
+                    className="underline"
+                  >
+                    Modifier mon ressenti
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {session.exercises.map((se, i) => {
             const ex = getExercise(se.exerciseId);
             if (!ex) return null;
@@ -131,11 +222,6 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
                 </div>
                 <p className="mt-1 text-sm text-neutral-600">{ex.description}</p>
                 {ex.conseils && <p className="mt-1 text-xs italic text-neutral-400">💡 {ex.conseils}</p>}
-                {ex.videoUrl && (
-                  <a href={ex.videoUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-sky-600 underline">
-                    Voir une vidéo explicative
-                  </a>
-                )}
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>

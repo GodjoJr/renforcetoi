@@ -1,13 +1,14 @@
 "use client";
 import { useEffect } from "react";
 import { useStore, getProchaineSession } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 
 // Rappels locaux simples via l'API Notification du navigateur.
 // Limite connue : sur iOS, les notifications pour les PWA installées sur
 // l'écran d'accueil nécessitent iOS 16.4+ et que l'app ait été ouverte
 // récemment ; il n'y a pas de notification "push" sans backend serveur.
 export default function NotificationManager() {
-  const { profile, programs } = useStore();
+  const { profile, programs } = useStore(useShallow((s) => ({ profile: s.profile, programs: s.programs })));
 
   useEffect(() => {
     if (!profile.notificationsActivees) return;

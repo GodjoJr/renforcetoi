@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { Objectif, Niveau, Intensite } from "@/types";
 import { ChevronLeft } from "lucide-react";
 import clsx from "clsx";
+import { DUREE_MAX_DEFAUT, DUREES_POSSIBLES } from "@/lib/programGenerator";
 
 const JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
@@ -20,6 +21,7 @@ export default function NouveauProgrammePage() {
   const [seancesParSemaine, setSeancesParSemaine] = useState(2);
   const [jours, setJours] = useState<number[]>([1, 4]);
   const [intensite, setIntensite] = useState<Intensite>("moderee");
+  const [dureeMax, setDureeMax] = useState(DUREE_MAX_DEFAUT);
   const [erreur, setErreur] = useState("");
 
   function toggleJour(i: number) {
@@ -49,6 +51,7 @@ export default function NouveauProgrammePage() {
       seancesParSemaine,
       joursDisponibles: jours,
       intensite,
+      dureeMaxMinutes: dureeMax,
     });
     router.push(`/planning`);
   }
@@ -178,6 +181,26 @@ export default function NouveauProgrammePage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium">Durée maximale d&apos;une séance</label>
+          <div className="grid grid-cols-5 gap-2">
+            {DUREES_POSSIBLES.map((d) => (
+              <button
+                type="button"
+                key={d}
+                onClick={() => setDureeMax(d)}
+                className={clsx(
+                  "rounded-xl border py-2 text-xs font-semibold",
+                  dureeMax === d ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-200 bg-white text-neutral-600"
+                )}
+              >
+                {d} min
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-neutral-400">Échauffement compris. Les séances sont raccourcies (séries, puis exercices) pour tenir dans ce temps.</p>
         </div>
 
         {erreur && <p className="text-sm text-red-600">{erreur}</p>}

@@ -7,7 +7,7 @@ import { getSupabasePublicEnv } from "@/lib/supabase/env";
 // d'environnement absentes), on laisse passer pour permettre le développement
 // local, mais l'app affichera alors un message d'avertissement (voir /login
 // et StoreProvider) plutôt que de faire croire que l'accès est sécurisé.
-const PUBLIC_PATHS = ["/login", "/manifest.json", "/sw.js", "/api/auth/signup"];
+const PUBLIC_PATHS = ["/login", "/reinitialiser", "/manifest.json", "/sw.js", "/api/auth/signup"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -37,11 +37,11 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims vérifie le JWT localement (clés publiques mises en cache) au lieu
+  // d'un aller-retour réseau vers Supabase à chaque requête comme getUser.
+  const { data } = await supabase.auth.getClaims();
 
-  if (!user) {
+  if (!data?.claims) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
@@ -53,6 +53,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Toutes les routes sauf les assets statiques Next.js et les icônes.
-    "/((?!_next/static|_next/image|favicon.ico|icons/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|icons/|sw.js|manifest.json).*)",
   ],
 };

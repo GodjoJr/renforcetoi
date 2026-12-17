@@ -27,7 +27,7 @@ Ouvrez http://localhost:3000. L'application fonctionne immédiatement, sans conf
 - Création de programmes de renforcement à partir de l'objectif (5 km / 10 km / semi / marathon), des dates, du niveau, de la VMA, du nombre de séances/semaine, des jours disponibles et de l'intensité.
 - Génération automatique du planning avec 3 phases (base, développement, affûtage) et progression graduelle des charges/répétitions.
 - Planning en vue liste et vue calendrier, avec possibilité de déplacer une séance.
-- Détail de séance avec exercices, séries, répétitions/durée, charge, repos, et liens vers des vidéos explicatives (recherches YouTube par défaut — à remplacer par vos propres vidéos si besoin).
+- Détail de séance avec exercices, séries, répétitions/durée, charge, repos.
 - Feedback avant séance (fatigue, sommeil, motivation, courbatures) et après séance (difficulté, satisfaction, douleur, performance perçue).
 - Adaptation automatique simple de la séance suivante selon les feedbacks récents (réduction ou légère augmentation du volume).
 - Statistiques : régularité, séances par semaine, évolution de la difficulté/douleur ressenties.
@@ -72,6 +72,7 @@ L'application est **privée et réservée à un petit groupe** (10 à 15 personn
    - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (jamais exposée au navigateur, jamais commitée)
    - `SIGNUP_INVITE_CODE` : une chaîne longue et aléatoire, par exemple générée avec `openssl rand -hex 16`
+   - `CODES_SECRETS` (facultatif) : codes à distribuer, saisis dans Profil > Code secret. Format `CODE=recompense[+recompense];AUTRE=...`, avec `avatar:<id>` ou `xp:<nombre>`. Ex. `NOEL2026=avatar:renne+xp:200;BIENVENUE=xp:100`. Après modification dans Vercel, redéployer.
    - `MAX_USERS` (par défaut 15)
 7. Sur Vercel, renseignez ces mêmes variables dans Project Settings > Environment Variables (ne mettez jamais `SUPABASE_SERVICE_ROLE_KEY` ou `SIGNUP_INVITE_CODE` dans un fichier commité).
 8. Redéployez (ou relancez `npm run dev`).
@@ -132,3 +133,9 @@ for s in 72 96 128 144 152 180 192 384 512; do
 done
 convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
 ```
+
+## Mot de passe oublié (configuration Supabase)
+1. Dans Supabase → *Authentication → URL Configuration*, ajoutez `https://<votre-domaine>/reinitialiser` (et `http://localhost:3000/reinitialiser` en local) aux **Redirect URLs**.
+2. Recommandé — dans *Authentication → Email Templates → Reset Password*, remplacez le lien par :
+   `<a href="{{ .SiteURL }}/reinitialiser?token_hash={{ .TokenHash }}&type=recovery">Choisir un nouveau mot de passe</a>`
+   Ce format fonctionne quel que soit le navigateur qui ouvre le lien (utile sur iPhone, où le lien s'ouvre dans Safari et non dans l'app installée). Avec le modèle par défaut, le lien doit être ouvert dans le navigateur où la demande a été faite.

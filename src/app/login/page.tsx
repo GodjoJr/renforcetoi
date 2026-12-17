@@ -2,7 +2,7 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { Lock, UserPlus, LogIn } from "lucide-react";
+import { Lock, UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
 import clsx from "clsx";
 
 function LoginForm() {
@@ -11,7 +11,10 @@ function LoginForm() {
   const next = searchParams.get("next") || "/";
   const supabase = getSupabaseClient();
 
-  const [mode, setMode] = useState<"connexion" | "inscription">("connexion");
+  const [mode, setMode] = useState<"connexion" | "inscription" | "oubli">("connexion");
+  const [info, setInfo] = useState("");
+  const [voirMdp, setVoirMdp] = useState(false);
+  const [voirCode, setVoirCode] = useState(false);
   const [prenom, setPrenom] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,6 +49,18 @@ function LoginForm() {
     }
     router.push(next);
     router.refresh();
+  }
+
+  async function handleOubli(e: React.FormEvent) {
+    e.preventDefault();
+    setErreur("");
+    setChargement(true);
+    await supabase!.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/reinitialiser`,
+    });
+    setChargement(false);
+    // Message identique que le compte existe ou non, pour ne pas révéler les emails inscrits.
+    setInfo("Si un compte existe avec cet email, tu vas recevoir un lien pour choisir un nouveau mot de passe. Pense à vérifier tes spams.");
   }
 
   async function handleInscription(e: React.FormEvent) {
@@ -111,6 +126,34 @@ function LoginForm() {
           </button>
         </div>
 
+        {mode === "oubli" ? (
+          <form onSubmit={handleOubli} className="space-y-3">
+            <p className="text-sm text-neutral-600">Saisis ton email : tu recevras un lien pour choisir un nouveau mot de passe.</p>
+            <input
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-neutral-200 p-3 text-sm"
+              autoComplete="email"
+            />
+            {info && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{info}</p>}
+            <button type="submit" disabled={chargement} className="w-full rounded-xl bg-orange-500 py-3 text-sm font-semibold text-white disabled:opacity-60">
+              {chargement ? "Envoi..." : "Envoyer le lien"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("connexion");
+                setInfo("");
+              }}
+              className="w-full text-center text-xs font-semibold text-neutral-500"
+            >
+              Retour à la connexion
+            </button>
+          </form>
+        ) : (
         <form onSubmit={mode === "connexion" ? handleConnexion : handleInscription} className="space-y-3">
           {mode === "inscription" && (
             <input
@@ -132,26 +175,48 @@ function LoginForm() {
             className="w-full rounded-xl border border-neutral-200 p-3 text-sm"
             autoComplete="email"
           />
-          <input
-            type="password"
-            required
-            minLength={8}
-            placeholder="Mot de passe (8 caractères min.)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl border border-neutral-200 p-3 text-sm"
-            autoComplete={mode === "connexion" ? "current-password" : "new-password"}
-          />
-          {mode === "inscription" && (
+          <div className="relative">
             <input
-              type="password"
+              type={voirMdp ? "text" : "password"}
               required
-              placeholder="Code d'invitation"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-              className="w-full rounded-xl border border-neutral-200 p-3 text-sm"
-              autoComplete="off"
+              minLength={8}
+              placeholder="Mot de passe (8 caractères min.)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-neutral-200 p-3 pr-11 text-sm"
+              autoComplete={mode === "connexion" ? "current-password" : "new-password"}
             />
+            <button
+              type="button"
+              onClick={() => setVoirMdp((v) => !v)}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-neutral-400"
+              aria-label={voirMdp ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-pressed={voirMdp}
+            >
+              {voirMdp ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          {mode === "inscription" && (
+            <div className="relative">
+              <input
+                type={voirCode ? "text" : "password"}
+                required
+                placeholder="Code d'invitation"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                className="w-full rounded-xl border border-neutral-200 p-3 pr-11 text-sm"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                onClick={() => setVoirCode((v) => !v)}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-neutral-400"
+                aria-label={voirCode ? "Masquer le code d'invitation" : "Afficher le code d'invitation"}
+                aria-pressed={voirCode}
+              >
+                {voirCode ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           )}
 
           {erreur && <p className="text-sm text-red-600">{erreur}</p>}
@@ -163,7 +228,20 @@ function LoginForm() {
           >
             {chargement ? "Veuillez patienter..." : mode === "connexion" ? "Se connecter" : "Créer mon compte"}
           </button>
+          {mode === "connexion" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("oubli");
+                setErreur("");
+              }}
+              className="w-full text-center text-xs font-semibold text-orange-600"
+            >
+              Mot de passe oublié ?
+            </button>
+          )}
         </form>
+        )}
 
         {mode === "inscription" && (
           <p className="mt-3 text-center text-xs text-neutral-400">

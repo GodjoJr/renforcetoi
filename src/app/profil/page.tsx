@@ -1,19 +1,32 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { labelObjectif } from "@/lib/programGenerator";
+import { useShallow } from "zustand/react/shallow";
+import { labelObjectif, DUREES_POSSIBLES } from "@/lib/programGenerator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
-import { Bell, Plus, Award, Dumbbell, LogOut } from "lucide-react";
+import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound } from "lucide-react";
+import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
+import { extrasDepuisCodes } from "@/lib/recompenses";
+import { Genre } from "@/types";
+import CodeSecret from "@/components/CodeSecret";
+import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
   const router = useRouter();
-  const { profile, programs, updateProfile, setProgramActif } = useStore();
+  const { profile, programs, updateProfile, setProgramActif, setDureeMax } = useStore(
+    useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, setDureeMax: s.setDureeMax }))
+  );
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
   const avatar = getAvatar(profile.avatarId);
+  const programmeActif = programs.find((p) => p.statut === "actif");
+  const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
+  const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
+  const avatars = useMemo(() => avatarsTries(stats), [stats]);
+  const nbDebloques = avatars.filter((a) => a.debloque).length;
   const supabaseActif = Boolean(getSupabaseClient());
 
   async function handleDeconnexion() {
@@ -50,22 +63,40 @@ export default function ProfilPage() {
         </div>
 
         {choixAvatarOuvert && (
-          <div className="mt-4 grid grid-cols-6 gap-2 border-t border-neutral-100 pt-4">
-            {AVATAR_OPTIONS.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => {
-                  updateProfile({ avatarId: a.id });
-                  setChoixAvatarOuvert(false);
-                }}
-                className={`flex aspect-square items-center justify-center rounded-full text-xl ${a.bg} ${
-                  a.id === profile.avatarId ? "ring-2 ring-offset-2 ring-neutral-800" : ""
-                }`}
-                aria-label={a.id}
-              >
-                {a.emoji}
-              </button>
-            ))}
+          <div className="mt-4 border-t border-neutral-100 pt-4">
+            <p className="mb-2 text-xs text-neutral-500">
+              {nbDebloques}/{AVATAR_OPTIONS.length} avatars débloqués · touche un cadenas pour voir comment l&apos;obtenir
+            </p>
+            <div className="grid grid-cols-6 gap-2">
+              {avatars.map(({ avatar: a, debloque: ok }) => {
+                return (
+                  <button
+                    key={a.id}
+                    onClick={() => {
+                      if (!ok) {
+                        setAvatarVerrouille(a.id);
+                        return;
+                      }
+                      updateProfile({ avatarId: a.id });
+                      setAvatarVerrouille(null);
+                      setChoixAvatarOuvert(false);
+                    }}
+                    className={`relative flex aspect-square items-center justify-center rounded-full text-xl ${ok ? a.bg : "bg-neutral-200"} ${
+                      a.id === profile.avatarId ? "ring-2 ring-offset-2 ring-neutral-800" : ""
+                    } ${avatarVerrouille === a.id ? "ring-2 ring-offset-2 ring-sky-400" : ""}`}
+                    aria-label={ok ? a.id : `${a.id} (verrouillé)`}
+                  >
+                    <span className={ok ? "" : "opacity-40 brightness-0"}>{a.emoji}</span>
+                    {!ok && <Lock size={12} className="absolute bottom-0 right-0 rounded-full bg-white p-0.5 text-neutral-500" />}
+                  </button>
+                );
+              })}
+            </div>
+            {avatarVerrouille && (
+              <p className="mt-3 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-800">
+                🔒 Pour débloquer {getAvatar(avatarVerrouille).emoji} : {AVATAR_DEBLOCAGES[avatarVerrouille]?.label ?? "avatar secret, uniquement avec un code"}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -92,6 +123,25 @@ export default function ProfilPage() {
             </button>
           ))}
         </div>
+        {programmeActif && (
+          <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
+            <p className="text-sm font-medium">Durée maximale des séances</p>
+            <p className="mb-2 text-xs text-neutral-400">S&apos;applique aux séances à venir de « {programmeActif.nom} ».</p>
+            <div className="grid grid-cols-5 gap-2">
+              {DUREES_POSSIBLES.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDureeMax(programmeActif.id, d)}
+                  className={`rounded-xl border py-2 text-xs font-semibold ${
+                    (programmeActif.dureeMaxMinutes ?? 0) === d ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-200 text-neutral-600"
+                  }`}
+                >
+                  {d} min
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="mb-6">
@@ -110,6 +160,34 @@ export default function ProfilPage() {
             ))}
           </div>
         )}
+      </section>
+
+      <CodeSecret />
+
+      <section className="mb-6 rounded-2xl bg-white p-4 shadow-sm">
+        <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
+          <UserRound size={16} /> Genre
+        </h2>
+        <p className="mb-3 text-xs text-neutral-400">Sert uniquement à accorder les textes de l&apos;app (titres de niveau, bilans…).</p>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ["femme", "Femme"],
+              ["homme", "Homme"],
+              ["non_renseigne", "Non renseigné"],
+            ] as [Genre, string][]
+          ).map(([g, label]) => (
+            <button
+              key={g}
+              onClick={() => updateProfile({ genre: g })}
+              className={`rounded-xl border py-2 text-xs font-semibold ${
+                (profile.genre ?? "non_renseigne") === g ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-200 text-neutral-600"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="mb-6 rounded-2xl bg-white p-4 shadow-sm">
@@ -155,6 +233,12 @@ export default function ProfilPage() {
           />
         </label>
       </section>
+
+      {supabaseActif && (
+        <div className="mt-6">
+          <ModifierMotDePasse />
+        </div>
+      )}
 
       {supabaseActif && (
         <button

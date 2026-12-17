@@ -10,7 +10,10 @@ import {
   Badge,
   UserProfile,
 } from "@/types";
-import { generateProgram, adapterProchaineSeance } from "./programGenerator";
+import { generateProgram, adapterProchaineSeance, changerDureeMax } from "./programGenerator";
+import { todayISO } from "./gamification";
+import { echanger, passerRetard, replanifier } from "./replanification";
+import { ajusterSeance } from "./ajustementSeance";
 
 interface Store extends AppState {
   hydrated: boolean;
@@ -18,6 +21,14 @@ interface Store extends AppState {
   createProgram: (params: Parameters<typeof generateProgram>[0], nom?: string) => Program;
   setProgramActif: (id: string) => void;
   moveSession: (sessionId: string, newDate: string) => void;
+  swapSessions: (idA: string, idB: string) => void;
+  /** Change la durée visée des séances et recalcule celles qui restent à faire. */
+  setDureeMax: (programId: string, minutes: number) => void;
+  /** Revient à la version prévue de la séance (annule l'ajustement du jour). */
+  annulerAjustement: (sessionId: string) => void;
+  skipSession: (sessionId: string) => void;
+  /** Gère le retard : "replanifier" décale les séances, "passer" saute celles en retard. Renvoie le nombre de séances sautées. */
+  rattraperRetard: (programId: string, mode: "replanifier" | "passer") => number;
   saveFeedbackAvant: (sessionId: string, feedback: FeedbackAvant) => void;
   completeSession: (sessionId: string, feedback: FeedbackApres) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
@@ -93,11 +104,74 @@ export const useStore = create<Store>()(
           })),
         })),
 
+      annulerAjustement: (sessionId) =>
+        set((state) => ({
+          programs: state.programs.map((p) => ({
+            ...p,
+            sessions: p.sessions.map((s) =>
+              s.id === sessionId && s.exercisesPrevus
+                ? {
+                    ...s,
+                    exercises: s.exercisesPrevus,
+                    dureeEstimeeMinutes: s.dureePrevueMinutes ?? s.dureeEstimeeMinutes,
+                    ajustementJour: { niveau: "normale" as const, messages: ["Tu as choisi de garder la séance prévue."] },
+                  }
+                : s
+            ),
+          })),
+        })),
+
+      setDureeMax: (programId, minutes) =>
+        set((state) => ({
+          programs: state.programs.map((p) => (p.id === programId ? changerDureeMax(p, minutes, state.profile.chargeActivee) : p)),
+        })),
+
+      swapSessions: (idA, idB) =>
+        set((state) => ({
+          programs: state.programs.map((p) => (p.sessions.some((s) => s.id === idA) ? echanger(p, idA, idB) : p)),
+        })),
+
+      skipSession: (sessionId) =>
+        set((state) => ({
+          programs: state.programs.map((p) => ({
+            ...p,
+            sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, status: "manquee" as const } : s)),
+          })),
+        })),
+
+      rattraperRetard: (programId, mode) => {
+        let sautees = 0;
+        set((state) => ({
+          programs: state.programs.map((p) => {
+            if (p.id !== programId) return p;
+            if (mode === "passer") return passerRetard(p);
+            const res = replanifier(p);
+            sautees = res.sautees;
+            return res.program;
+          }),
+        }));
+        return sautees;
+      },
+
       saveFeedbackAvant: (sessionId, feedback) =>
         set((state) => ({
           programs: state.programs.map((p) => ({
             ...p,
-            sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, feedbackAvant: feedback } : s)),
+            sessions: p.sessions.map((s) => {
+              if (s.id !== sessionId) return s;
+              const exercisesPrevus = s.exercisesPrevus ?? s.exercises;
+              const dureePrevueMinutes = s.dureePrevueMinutes ?? s.dureeEstimeeMinutes;
+              const r = ajusterSeance(exercisesPrevus, dureePrevueMinutes, feedback);
+              return {
+                ...s,
+                feedbackAvant: feedback,
+                exercisesPrevus,
+                dureePrevueMinutes,
+                exercises: r.exercises,
+                dureeEstimeeMinutes: r.dureeEstimeeMinutes,
+                ajustementJour: r.ajustement,
+              };
+            }),
           })),
         })),
 
@@ -107,7 +181,7 @@ export const useStore = create<Store>()(
             if (!p.sessions.some((s) => s.id === sessionId)) return p;
             const updated: Program = {
               ...p,
-              sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, status: "faite" as const, feedbackApres: feedback } : s)),
+              sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, status: "faite" as const, feedbackApres: feedback, dateRealisation: todayISO() } : s)),
             };
             return adapterProchaineSeance(updated);
           });
@@ -155,7 +229,7 @@ export const useStore = create<Store>()(
 );
 
 export function getProchaineSession(programs: Program[]): Session | null {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const toutes = programs
     .filter((p) => p.statut === "actif")
     .flatMap((p) => p.sessions)

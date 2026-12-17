@@ -1,11 +1,6 @@
 import { Exercise } from "@/types";
 
 // Bibliothèque d'exercices de renforcement orientée course à pied.
-// videoUrl pointe vers des recherches YouTube (pas d'hébergement vidéo propre) —
-// à remplacer par vos propres vidéos si besoin.
-function yt(q: string) {
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
-}
 
 export const EXERCISES: Exercise[] = [
   {
@@ -16,7 +11,6 @@ export const EXERCISES: Exercise[] = [
     conseils: "Genoux dans l'axe des pieds, poids sur les talons.",
     muscles: ["Quadriceps", "Fessiers", "Ischio-jambiers"],
     niveauMin: "debutant",
-    videoUrl: yt("tutoriel squat technique course à pied"),
   },
   {
     id: "fentes_avant",
@@ -25,7 +19,6 @@ export const EXERCISES: Exercise[] = [
     description: "Grand pas en avant, descente du genou arrière vers le sol, retour en position initiale.",
     muscles: ["Quadriceps", "Fessiers", "Mollets"],
     niveauMin: "debutant",
-    videoUrl: yt("fentes avant alternées technique"),
   },
   {
     id: "fentes_bulgares",
@@ -35,7 +28,6 @@ export const EXERCISES: Exercise[] = [
     conseils: "Exercice exigeant : bien maîtriser la fente avant avant de l'introduire.",
     muscles: ["Quadriceps", "Fessiers"],
     niveauMin: "intermediaire",
-    videoUrl: yt("fentes bulgares technique"),
   },
   {
     id: "souleve_terre_roumain_unilateral",
@@ -44,7 +36,6 @@ export const EXERCISES: Exercise[] = [
     description: "Appui sur une jambe, bascule du buste vers l'avant jambe tendue, dos plat.",
     muscles: ["Ischio-jambiers", "Fessiers", "Gainage"],
     niveauMin: "intermediaire",
-    videoUrl: yt("soulevé de terre roumain unilatéral technique"),
   },
   {
     id: "hip_thrust",
@@ -53,7 +44,6 @@ export const EXERCISES: Exercise[] = [
     description: "Épaules appuyées sur un banc, poussée du bassin vers le haut, contraction des fessiers.",
     muscles: ["Fessiers", "Ischio-jambiers"],
     niveauMin: "debutant",
-    videoUrl: yt("hip thrust technique"),
   },
   {
     id: "mollets_debout",
@@ -62,7 +52,6 @@ export const EXERCISES: Exercise[] = [
     description: "Montée sur pointes, pause en haut, descente lente et contrôlée.",
     muscles: ["Mollets"],
     niveauMin: "debutant",
-    videoUrl: yt("renforcement mollets montée pointe de pieds"),
   },
   {
     id: "squat_bulgare_saute",
@@ -72,7 +61,6 @@ export const EXERCISES: Exercise[] = [
     conseils: "À introduire progressivement, réception souple genoux fléchis.",
     muscles: ["Quadriceps", "Fessiers", "Mollets"],
     niveauMin: "intermediaire",
-    videoUrl: yt("squat sauté pliométrie technique"),
   },
   {
     id: "skipping_genoux_hauts",
@@ -81,7 +69,6 @@ export const EXERCISES: Exercise[] = [
     description: "Course sur place, genoux montés haut, rythme rapide.",
     muscles: ["Fléchisseurs de hanche", "Mollets"],
     niveauMin: "debutant",
-    videoUrl: yt("skipping genoux hauts technique course à pied"),
   },
   {
     id: "sauts_latteraux",
@@ -90,7 +77,6 @@ export const EXERCISES: Exercise[] = [
     description: "Sauts d'un pied sur l'autre latéralement, réception stable.",
     muscles: ["Chevilles", "Fessiers moyens"],
     niveauMin: "intermediaire",
-    videoUrl: yt("sauts latéraux pliométrie"),
   },
   {
     id: "planche",
@@ -99,7 +85,6 @@ export const EXERCISES: Exercise[] = [
     description: "Appui avant-bras et pointes de pieds, corps aligné, gainage isométrique.",
     muscles: ["Abdominaux", "Lombaires"],
     niveauMin: "debutant",
-    videoUrl: yt("gainage planche technique"),
   },
   {
     id: "planche_laterale",
@@ -108,7 +93,6 @@ export const EXERCISES: Exercise[] = [
     description: "Appui sur un avant-bras, corps aligné sur le côté, hanches hautes.",
     muscles: ["Obliques", "Fessiers moyens"],
     niveauMin: "debutant",
-    videoUrl: yt("gainage planche latérale technique"),
   },
   {
     id: "superman",
@@ -117,7 +101,6 @@ export const EXERCISES: Exercise[] = [
     description: "Allongé sur le ventre, extension simultanée des bras et jambes.",
     muscles: ["Lombaires", "Fessiers"],
     niveauMin: "debutant",
-    videoUrl: yt("exercice superman gainage dos"),
   },
   {
     id: "bird_dog",
@@ -126,7 +109,6 @@ export const EXERCISES: Exercise[] = [
     description: "À quatre pattes, extension bras/jambe opposés, bassin stable.",
     muscles: ["Lombaires", "Abdominaux profonds"],
     niveauMin: "debutant",
-    videoUrl: yt("bird dog exercice gainage"),
   },
   {
     id: "gainage_dynamique",
@@ -135,7 +117,6 @@ export const EXERCISES: Exercise[] = [
     description: "Position de planche, montée alternée des genoux vers la poitrine.",
     muscles: ["Abdominaux", "Fléchisseurs de hanche"],
     niveauMin: "intermediaire",
-    videoUrl: yt("mountain climbers technique"),
   },
   {
     id: "equilibre_unipodal",
@@ -144,7 +125,6 @@ export const EXERCISES: Exercise[] = [
     description: "Appui sur une jambe, maintien de l'équilibre, yeux ouverts puis fermés.",
     muscles: ["Chevilles", "Stabilisateurs de hanche"],
     niveauMin: "debutant",
-    videoUrl: yt("exercice proprioception équilibre unipodal coureur"),
   },
   {
     id: "mobilite_hanches",
@@ -153,7 +133,6 @@ export const EXERCISES: Exercise[] = [
     description: "Position assise jambes à 90°, rotations contrôlées du bassin.",
     muscles: ["Hanches"],
     niveauMin: "debutant",
-    videoUrl: yt("mobilité hanches 90 90 exercice"),
   },
   {
     id: "mobilite_chevilles",
@@ -162,7 +141,6 @@ export const EXERCISES: Exercise[] = [
     description: "Flexions dorsales genou au mur, amplitude progressive.",
     muscles: ["Chevilles", "Mollets"],
     niveauMin: "debutant",
-    videoUrl: yt("mobilité chevilles coureur exercice"),
   },
   {
     id: "pompes",
@@ -171,7 +149,6 @@ export const EXERCISES: Exercise[] = [
     description: "Poussée au sol, corps gainé, descente contrôlée de la poitrine.",
     muscles: ["Pectoraux", "Triceps", "Épaules"],
     niveauMin: "debutant",
-    videoUrl: yt("pompes technique debutant"),
   },
   {
     id: "rowing_elastique",
@@ -180,7 +157,6 @@ export const EXERCISES: Exercise[] = [
     description: "Tirage horizontal avec élastique, omoplates resserrées.",
     muscles: ["Dos", "Biceps"],
     niveauMin: "debutant",
-    videoUrl: yt("rowing élastique technique dos"),
   },
   {
     id: "gainage_epaules",
@@ -189,7 +165,6 @@ export const EXERCISES: Exercise[] = [
     description: "Position de planche, touché d'épaule alterné sans bouger le bassin.",
     muscles: ["Épaules", "Gainage"],
     niveauMin: "intermediaire",
-    videoUrl: yt("shoulder taps exercice technique"),
   },
 ];
 

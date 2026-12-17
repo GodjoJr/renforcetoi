@@ -40,6 +40,41 @@ interface GenerationParams {
   joursDisponibles: number[]; // 0=dimanche..6=samedi
   intensite: Intensite;
   avecCharge?: boolean; // false = toutes les séries restent au poids du corps
+  dureeMaxMinutes?: number; // durée visée par séance, échauffement compris (défaut 25)
+}
+
+export const DUREE_MAX_DEFAUT = 25;
+export const DUREES_POSSIBLES = [15, 20, 25, 30, 40];
+const ECHAUFFEMENT_MIN = 5;
+
+/** Durée estimée d'une séance en minutes : échauffement + temps d'effort + récupération. */
+export function estimerDureeMinutes(exercises: SessionExercise[]): number {
+  const secondes = exercises.reduce(
+    (t, se) => t + se.series.reduce((u, set) => u + (set.dureeSecondes ?? (set.repetitions ?? 10) * 3) + set.reposSecondes, 0),
+    0
+  );
+  return Math.round(ECHAUFFEMENT_MIN + secondes / 60);
+}
+
+/**
+ * Raccourcit une séance jusqu'à tenir dans la durée visée, dans cet ordre :
+ * 1) 3 séries max par exercice, 2) retrait des exercices en fin de liste
+ * (on en garde au moins 3, gainage compris), 3) 2 séries par exercice.
+ */
+export function tenirDansDuree(exercises: SessionExercise[], dureeMax: number): SessionExercise[] {
+  let exs = exercises;
+  const trop = () => estimerDureeMinutes(exs) > dureeMax;
+  const limiterSeries = (n: number) => (exs = exs.map((e) => ({ ...e, series: e.series.slice(0, Math.max(n, 1)) })));
+  if (trop()) limiterSeries(3);
+  while (trop() && exs.length > 3) {
+    let i = exs.length - 1;
+    // on garde un exercice de gainage s'il n'y en a qu'un
+    const estGainage = (e: SessionExercise) => EXERCISES.find((x) => x.id === e.exerciseId)?.type === "gainage";
+    if (estGainage(exs[i]) && exs.filter(estGainage).length === 1) i--;
+    exs = exs.filter((_, j) => j !== i);
+  }
+  if (trop()) limiterSeries(2);
+  return exs;
 }
 
 // Détermine la phase d'entraînement en fonction de l'avancement du programme (0..1)
@@ -72,7 +107,7 @@ function buildSetSpec(
   const factor = INTENSITE_FACTOR[intensite];
   const baseReps = Math.round((niveau === "debutant" ? 10 : niveau === "intermediaire" ? 12 : 14) * factor);
   const progressionReps = Math.min(semaineDansPhase * 1, 4); // +1 rep max par semaine, plafonné
-  const nbSeries = niveau === "debutant" ? 3 : 4;
+  const nbSeries = niveau === "debutant" ? 2 : 3;
   const repos = exerciseType === "pliometrie" ? 60 : exerciseType === "gainage" ? 30 : 45;
 
   const series: SetSpec[] = [];
@@ -148,6 +183,48 @@ function pickExercisesForSession(
   }));
 }
 
+/** Exercices et séries d'une séance, ajustés à la durée visée. */
+export function construireExercices(
+  phase: "base" | "developpement" | "affutage",
+  niveau: Niveau,
+  semaineDansPhase: number,
+  seanceIndexDansSemaine: number,
+  intensite: Intensite,
+  avecCharge: boolean,
+  dureeMax: number
+): SessionExercise[] {
+  const exercises = pickExercisesForSession(phase, niveau, seanceIndexDansSemaine).map((se) => {
+    const ex = EXERCISES.find((e) => e.id === se.exerciseId)!;
+    return { ...se, series: buildSetSpec(ex.type, niveau, semaineDansPhase, intensite, avecCharge) };
+  });
+  return tenirDansDuree(exercises, dureeMax);
+}
+
+/**
+ * Applique une nouvelle durée visée aux séances encore à faire d'un programme :
+ * elles sont recalculées (les séances faites ou sautées ne changent pas).
+ */
+export function changerDureeMax(program: Program, dureeMax: number, avecCharge: boolean): Program {
+  const parSemaine = new Map<number, Session[]>();
+  for (const s of program.sessions) parSemaine.set(s.semaine, [...(parSemaine.get(s.semaine) ?? []), s]);
+  return {
+    ...program,
+    dureeMaxMinutes: dureeMax,
+    sessions: program.sessions.map((s) => {
+      // Séances faites, sautées ou déjà commencées (ressenti saisi) : inchangées.
+      if ((s.status !== "a_venir" && s.status !== "deplacee") || s.feedbackAvant) return s;
+      const idx = [...(parSemaine.get(s.semaine) ?? [])].sort((a, b) => a.date.localeCompare(b.date)).findIndex((x) => x.id === s.id);
+      const exercises = construireExercices(s.phase, program.niveau, (s.semaine - 1) % 4, Math.max(idx, 0), program.intensite, avecCharge, dureeMax);
+      return {
+        ...s,
+        exercises,
+        dureeEstimeeMinutes: estimerDureeMinutes(exercises),
+        typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
+      };
+    }),
+  };
+}
+
 export function generateProgram(params: GenerationParams): Program {
   const programId = uid("prog");
   const totalWeeks = diffWeeks(params.dateDebut, params.dateCompetition);
@@ -169,23 +246,19 @@ export function generateProgram(params: GenerationParams): Program {
       const offsetJour = (jourSemaine - 1 + 7) % 7;
       const dateSeance = addDays(lundiSemaine, offsetJour);
 
-      const exercises = pickExercisesForSession(phase, params.niveau, s);
-      const exercisesAvecSeries = exercises.map((se) => {
-        const ex = EXERCISES.find((e) => e.id === se.exerciseId)!;
-        return {
-          ...se,
-          series: buildSetSpec(ex.type, params.niveau, semaineDansPhase, params.intensite, params.avecCharge ?? true),
-        };
-      });
+      const exercisesAvecSeries = construireExercices(
+        phase,
+        params.niveau,
+        semaineDansPhase,
+        s,
+        params.intensite,
+        params.avecCharge ?? true,
+        params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT
+      );
 
       const typesPrincipaux = Array.from(new Set(exercisesAvecSeries.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type)));
 
-      const dureeEstimee =
-        10 + // échauffement
-        exercisesAvecSeries.reduce((total, se) => {
-          const perSet = se.series.reduce((t, set) => t + (set.dureeSecondes ?? (set.repetitions ?? 10) * 3) + set.reposSecondes, 0);
-          return total + perSet / 60;
-        }, 0);
+      const dureeEstimee = estimerDureeMinutes(exercisesAvecSeries);
 
       sessions.push({
         id: uid("sess"),
@@ -213,6 +286,7 @@ export function generateProgram(params: GenerationParams): Program {
     seancesParSemaine: params.seancesParSemaine,
     joursDisponibles: params.joursDisponibles,
     intensite: params.intensite,
+    dureeMaxMinutes: params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT,
     statut: "actif",
     sessions: sessions.sort((a, b) => a.date.localeCompare(b.date)),
     createdAt: new Date().toISOString(),

@@ -2,11 +2,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 import SessionCard from "@/components/SessionCard";
+import SessionSwipe from "@/components/SessionSwipe";
+import ActionsSeance from "@/components/ActionsSeance";
+import BandeauRetard from "@/components/BandeauRetard";
+import { Session } from "@/types";
+import { addDays, todayISO, toISO, weekStart } from "@/lib/gamification";
 import { EXERCISE_TYPE_COLORS, EXERCISE_TYPE_LABELS, ExerciseType } from "@/types";
 import { JOURS_SEMAINE_COURT } from "@/lib/utils";
 import clsx from "clsx";
-import { List, CalendarDays, Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { List, CalendarDays, Plus, ChevronLeft, ChevronRight, ChevronDown, ArrowLeftRight } from "lucide-react";
 
 function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -16,10 +22,12 @@ function daysInMonth(d: Date) {
 }
 
 export default function PlanningPage() {
-  const { programs, moveSession } = useStore();
+  const { programs, swapSessions } = useStore(useShallow((s) => ({ programs: s.programs, swapSessions: s.swapSessions })));
   const [vue, setVue] = useState<"calendrier" | "liste">("liste");
   const [moisCourant, setMoisCourant] = useState(() => startOfMonth(new Date()));
-  const [deplacementSessionId, setDeplacementSessionId] = useState<string | null>(null);
+  const [actionsPour, setActionsPour] = useState<Session | null>(null);
+  const [echangeDepuis, setEchangeDepuis] = useState<Session | null>(null);
+  const [voirTerminees, setVoirTerminees] = useState(false);
 
   const programmeActif = programs.find((p) => p.statut === "actif");
   const sessions = useMemo(
@@ -34,6 +42,19 @@ export default function PlanningPage() {
     }
     return map;
   }, [sessions]);
+
+  const today = todayISO();
+  const finSemaine = addDays(weekStart(today), 6);
+  const groupes = useMemo(() => {
+    const aFaire = sessions.filter((s) => s.status === "a_venir" || s.status === "deplacee");
+    return {
+      retard: aFaire.filter((s) => s.date < today),
+      aujourdhui: aFaire.filter((s) => s.date === today),
+      semaine: aFaire.filter((s) => s.date > today && s.date <= finSemaine),
+      plusTard: aFaire.filter((s) => s.date > finSemaine),
+      terminees: sessions.filter((s) => s.status === "faite" || s.status === "manquee").reverse(),
+    };
+  }, [sessions, today, finSemaine]);
 
   if (!programmeActif) {
     return (
@@ -78,10 +99,72 @@ export default function PlanningPage() {
       </div>
 
       {vue === "liste" ? (
-        <div className="space-y-3">
-          {sessions.map((s) => (
-            <SessionCard key={s.id} session={s} />
-          ))}
+        <div>
+          <BandeauRetard programme={programmeActif} />
+
+          {echangeDepuis && (
+            <div className="sticky top-2 z-30 mb-3 flex items-center justify-between gap-2 rounded-xl bg-sky-600 p-3 text-xs text-white shadow">
+              <span className="flex items-center gap-1.5">
+                <ArrowLeftRight size={14} /> Touche la séance à échanger avec « {echangeDepuis.titre} »
+              </span>
+              <button onClick={() => setEchangeDepuis(null)} className="shrink-0 rounded-lg bg-white/20 px-2 py-1 font-semibold">
+                Annuler
+              </button>
+            </div>
+          )}
+
+          {(
+            [
+              ["retard", "En retard", groupes.retard],
+              ["aujourdhui", "Aujourd'hui", groupes.aujourdhui],
+              ["semaine", "Cette semaine", groupes.semaine],
+              ["plusTard", "À venir", groupes.plusTard],
+            ] as [string, string, Session[]][]
+          ).map(
+            ([id, titre, liste]) =>
+              liste.length > 0 && (
+                <section key={id} className="mb-5">
+                  <h2 className={clsx("mb-2 text-sm font-semibold", id === "retard" ? "text-rose-700" : "text-neutral-700")}>
+                    {titre} <span className="font-normal text-neutral-400">({liste.length})</span>
+                  </h2>
+                  <div className="space-y-3">
+                    {liste.map((s) =>
+                      echangeDepuis ? (
+                        <SessionCard
+                          key={s.id}
+                          session={s}
+                          selectionnee={s.id === echangeDepuis.id}
+                          onSelect={() => {
+                            if (s.id !== echangeDepuis.id) swapSessions(echangeDepuis.id, s.id);
+                            setEchangeDepuis(null);
+                          }}
+                        />
+                      ) : (
+                        <SessionSwipe key={s.id} session={s} onDecaler={() => setActionsPour(s)} onEchanger={() => setEchangeDepuis(s)} />
+                      )
+                    )}
+                  </div>
+                </section>
+              )
+          )}
+
+          {groupes.terminees.length > 0 && (
+            <section className="mb-5">
+              <button onClick={() => setVoirTerminees((v) => !v)} className="mb-2 flex w-full items-center justify-between text-sm font-semibold text-neutral-700">
+                <span>
+                  Terminées et sautées <span className="font-normal text-neutral-400">({groupes.terminees.length})</span>
+                </span>
+                <ChevronDown size={18} className={clsx("transition-transform", voirTerminees && "rotate-180")} />
+              </button>
+              {voirTerminees && (
+                <div className="space-y-3">
+                  {groupes.terminees.map((s) => (
+                    <SessionCard key={s.id} session={s} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       ) : (
         <div>
@@ -106,18 +189,19 @@ export default function PlanningPage() {
               <div key={`empty-${i}`} />
             ))}
             {Array.from({ length: totalJours }).map((_, i) => {
-              const dateIso = new Date(moisCourant.getFullYear(), moisCourant.getMonth(), i + 1).toISOString().slice(0, 10);
+              const dateIso = toISO(new Date(moisCourant.getFullYear(), moisCourant.getMonth(), i + 1));
               const sessionsJour = sessionsParDate.get(dateIso) ?? [];
-              const estAujourdhui = dateIso === new Date().toISOString().slice(0, 10);
+              const estAujourdhui = dateIso === today;
               const typesJour = sessionsJour.flatMap((s) => s.typesPrincipaux);
               const typesUniques = Array.from(new Set(typesJour)).slice(0, 3);
               const sessionFaite = sessionsJour.some((s) => s.status === "faite");
+              const enRetard = sessionsJour.some((s) => (s.status === "a_venir" || s.status === "deplacee") && s.date < today);
               return (
                 <div
                   key={dateIso}
                   className={clsx(
                     "flex aspect-square flex-col items-center justify-between overflow-hidden rounded-lg border pb-1 pt-1.5 text-xs",
-                    estAujourdhui ? "border-orange-400 bg-orange-50" : "border-neutral-100",
+                    estAujourdhui ? "border-orange-400 bg-orange-50" : enRetard ? "border-rose-300 bg-rose-50" : sessionFaite ? "border-emerald-200 bg-emerald-50" : "border-neutral-100",
                     sessionsJour.length > 0 && "font-semibold"
                   )}
                 >
@@ -148,7 +232,7 @@ export default function PlanningPage() {
           <div className="mt-6 space-y-3">
             <h2 className="text-sm font-semibold text-neutral-700">Séances du mois</h2>
             {sessions
-              .filter((s) => s.date.slice(0, 7) === moisCourant.toISOString().slice(0, 7))
+              .filter((s) => s.date.slice(0, 7) === toISO(moisCourant).slice(0, 7))
               .map((s) => (
                 <SessionCard key={s.id} session={s} />
               ))}
@@ -157,8 +241,20 @@ export default function PlanningPage() {
       )}
 
       <p className="mt-6 text-center text-xs text-neutral-400">
-        Astuce : ouvre une séance pour la déplacer en cas d&apos;imprévu, directement depuis son détail.
+        Astuce : glisse une séance vers la gauche pour la décaler ou la sauter, vers la droite pour l&apos;échanger avec une autre.
       </p>
+      {actionsPour && (
+        <ActionsSeance
+          session={actionsPour}
+          programme={programmeActif}
+          onClose={() => setActionsPour(null)}
+          onEchanger={() => {
+            setEchangeDepuis(actionsPour);
+            setActionsPour(null);
+            setVue("liste");
+          }}
+        />
+      )}
     </main>
   );
 }

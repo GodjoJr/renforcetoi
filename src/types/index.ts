@@ -35,7 +35,6 @@ export interface Exercise {
   type: ExerciseType;
   description: string;
   conseils?: string;
-  videoUrl?: string;
   muscles: string[];
   niveauMin: Niveau;
 }
@@ -88,6 +87,12 @@ export interface Session {
   feedbackAvant?: FeedbackAvant;
   feedbackApres?: FeedbackApres;
   dateInitiale?: string; // si déplacée, conserve la date d'origine
+  dateRealisation?: string;
+  // Ajustement selon le ressenti d'avant séance : la version prévue est conservée
+  // pour pouvoir y revenir ou recalculer si le ressenti est saisi à nouveau.
+  exercisesPrevus?: SessionExercise[];
+  dureePrevueMinutes?: number;
+  ajustementJour?: { niveau: "allegee" | "legere" | "normale" | "boostee"; messages: string[] }; // date (YYYY-MM-DD, locale) à laquelle la séance a été validée
 }
 
 export interface Program {
@@ -101,6 +106,7 @@ export interface Program {
   seancesParSemaine: number;
   joursDisponibles: number[]; // 0 = dimanche ... 6 = samedi
   intensite: Intensite;
+  dureeMaxMinutes?: number; // durée visée par séance (minutes, échauffement compris)
   statut: "actif" | "termine" | "archive";
   sessions: Session[];
   createdAt: string;
@@ -114,6 +120,14 @@ export interface Badge {
   dateObtention: string;
 }
 
+export interface CodeActive {
+  code: string;
+  recompenses: string[]; // ex. "avatar:renne", "xp:200" (voir src/lib/recompenses.ts)
+  date: string;
+}
+
+export type Genre = "femme" | "homme" | "non_renseigne";
+
 export interface UserProfile {
   id: string;
   prenom: string;
@@ -125,6 +139,9 @@ export interface UserProfile {
   notificationsActivees: boolean;
   heureRappel: string; // "HH:mm"
   chargeActivee: boolean; // utiliser des charges additionnelles (haltères, élastiques...) ou rester au poids du corps
+  genre?: Genre; // pour accorder les textes (titres de niveau, bilans…) ; absent = non renseigné
+  codesActives?: CodeActive[]; // codes secrets déjà utilisés
+  statsMasquees?: string[]; // identifiants des blocs masqués sur la page Statistiques
   avatarId: string; // identifiant d'avatar choisi dans AVATAR_OPTIONS (voir src/lib/avatars.ts)
 }
 
