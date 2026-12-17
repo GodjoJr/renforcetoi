@@ -307,6 +307,16 @@ export default function ProfilPage() {
         </label>
       </section>
 
+      {profile.compagnon && (
+      <Link href="/compagnon" className="mb-6 flex items-center justify-between rounded-2xl bg-white p-4 text-sm shadow-sm">
+        <span>
+          <span className="font-semibold">🐾 Mon compagnon</span>
+          <span className="block text-xs text-neutral-400">{profile.compagnon ? `${profile.compagnon.nom} t'attend` : "Ton œuf t'attend !"}</span>
+        </span>
+        <span className="text-neutral-300">›</span>
+      </Link>
+      )}
+
       <RappelsPush />
 
       <section className="mt-6 rounded-2xl bg-white p-4 shadow-sm">

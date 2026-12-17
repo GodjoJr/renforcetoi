@@ -65,8 +65,14 @@ export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchroni
   const codes = new Map<string, CodeActive>();
   for (const c of [...(distant.profile.codesActives ?? []), ...(local.profile.codesActives ?? [])]) codes.set(c.code, c);
 
+  // Compagnon : les objets achetés sur l'un ou l'autre appareil sont tous conservés.
+  const compagnon = profile.compagnon && {
+    ...profile.compagnon,
+    possedes: [...new Set([...(local.profile.compagnon?.possedes ?? []), ...(distant.profile.compagnon?.possedes ?? [])])],
+    changements: Math.max(local.profile.compagnon?.changements ?? 0, distant.profile.compagnon?.changements ?? 0),
+  };
   return {
-    profile: codes.size ? { ...profile, codesActives: [...codes.values()] } : profile,
+    profile: { ...(codes.size ? { ...profile, codesActives: [...codes.values()] } : profile), ...(compagnon ? { compagnon } : {}) },
     programs,
     programActifId: actifs[0]?.id ?? null,
     suppressions,

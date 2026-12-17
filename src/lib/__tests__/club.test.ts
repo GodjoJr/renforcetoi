@@ -77,16 +77,3 @@ describe("étapes du fil", () => {
     expect(textes.some((x) => x.includes("débloqué"))).toBe(false);
   });
 });
-
-describe("classement de régularité", () => {
-  it("plafonné à 100 % et sur 4 semaines seulement", async () => {
-    const { regularite } = await import("@/lib/club");
-    const t = todayISO();
-    const p = programme({ semainesPassees: 10, seances: 3 });
-    const faites = p.sessions.map((s) => (s.date <= t ? { ...s, status: "faite" as const } : s));
-    const r = regularite(faites, t);
-    expect(r.regularite).toBe(100);
-    expect(r.prevues4s).toBeLessThanOrEqual(13);
-    expect(regularite(p.sessions, t).regularite).toBe(0);
-  });
-});

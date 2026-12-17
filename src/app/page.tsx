@@ -8,6 +8,8 @@ import { useStore, getProchaineSession } from "@/lib/store";
 import { labelObjectif } from "@/lib/programGenerator";
 import Avatar from "@/components/Avatar";
 import SessionCard from "@/components/SessionCard";
+import { Pixels } from "@/components/Oeufs";
+import { ESPECES, spriteOeuf } from "@/lib/compagnon";
 import DefisSemaine from "@/components/DefisSemaine";
 import BandeauRetard from "@/components/BandeauRetard";
 import { computeStats, defisSemaine, titreNiveau, todayISO, addDays, weekStart } from "@/lib/gamification";
@@ -90,6 +92,15 @@ export default function AccueilPage() {
               <p className="text-xs text-neutral-500">Prêt·e à créer ton programme ?</p>
             )}
           </div>
+          {profile.compagnon && (
+            <Link
+              href="/compagnon"
+              aria-label={profile.compagnon.eclos ? `Voir ${profile.compagnon.nom}` : "Voir mon œuf"}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe1d7]"
+            >
+              <Pixels rows={profile.compagnon.eclos ? ESPECES[profile.compagnon.espece].a : spriteOeuf(profile.compagnon.espece)} className="h-7 w-7" />
+            </Link>
+          )}
           <div className="flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-orange-700" title="Série de séances">
             <Flame size={15} className={clsx(stats.streak > 0 && "anim-flamme")} />
             <span className="text-sm font-bold">{stats.streak}</span>

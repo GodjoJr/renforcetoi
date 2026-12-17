@@ -87,7 +87,7 @@ export default function AdminCodes() {
     charger();
   }
 
-  const groupes = ["Avatars", "Cadres", "XP bonus"] as const;
+  const groupes = ["Avatars", "Cadres", "Compagnon", "XP bonus"] as const;
 
   return (
     <section className="mt-8">

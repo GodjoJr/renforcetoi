@@ -10,6 +10,8 @@ import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
 import { ChevronLeft, Clock, Play, CalendarClock, Check } from "lucide-react";
 import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
 import PersonnaliserSeance from "@/components/PersonnaliserSeance";
+import { ChoixOeuf } from "@/components/Oeufs";
+import { ESPECES, grainesGagnees } from "@/lib/compagnon";
 import Echauffement from "@/components/Echauffement";
 import { echauffementPour, DUREE_MAX_DEFAUT } from "@/lib/programGenerator";
 import clsx from "clsx";
@@ -76,7 +78,8 @@ export default function SeanceDetail({ id }: { id: string }) {
   const [apres, setApres] = useState<FeedbackApres>({ difficulte: 3, satisfaction: 3, douleur: 1, performance: "comme_prevu" });
   const [nouvelleDate, setNouvelleDate] = useState(session?.date ?? "");
   const [afficherDeplacement, setAfficherDeplacement] = useState(false);
-  const [bravo, setBravo] = useState<{ xp: number; niveau: string; messages: Celebration[] } | null>(null);
+  const [bravo, setBravo] = useState<{ xp: number; niveau: string; messages: Celebration[]; graines: number; oeuf: boolean } | null>(null);
+  const [oeufChoisi, setOeufChoisi] = useState(false);
 
   if (bravo) {
     return (
@@ -85,7 +88,26 @@ export default function SeanceDetail({ id }: { id: string }) {
         <p className="text-6xl">🎉</p>
         <h1 className="mt-4 text-2xl font-bold">Séance validée !</h1>
         <p className="mt-2 rounded-full bg-sky-100 px-4 py-1.5 text-sm font-bold text-sky-700">+{bravo.xp} XP</p>
-        <p className="mt-2 text-xs text-neutral-500">{bravo.niveau}</p>
+        <p className="mt-2 text-xs text-neutral-500">
+          {bravo.niveau}
+          {bravo.graines > 0 && <> · 🌰 +{bravo.graines} graines</>}
+        </p>
+        {bravo.oeuf && (
+          <div className="mt-6 w-full">
+            {oeufChoisi ? (
+              <button onClick={() => router.push("/compagnon")} className="w-full rounded-2xl bg-amber-100 p-4 text-sm font-semibold text-amber-900">
+                🥚 Ton œuf t&apos;attend : va le voir éclore !
+              </button>
+            ) : (
+              <ChoixOeuf
+                onChoisir={(espece) => {
+                  useStore.getState().updateProfile({ compagnon: { espece, nom: ESPECES[espece].nom, possedes: [], equipes: {}, eclos: false } });
+                  setOeufChoisi(true);
+                }}
+              />
+            )}
+          </div>
+        )}
         {bravo.messages.length > 0 && (
           <ul className="mt-6 w-full space-y-2">
             {bravo.messages.map((m, i) => (
@@ -128,6 +150,9 @@ export default function SeanceDetail({ id }: { id: string }) {
     const apresStats = computeStats(useStore.getState().programs, extras);
     feedbackValidation();
     setBravo({
+      graines: grainesGagnees(apresStats) - grainesGagnees(avant),
+      // Première séance (ou compagnon pas encore choisi) : choix d'un œuf.
+      oeuf: !useStore.getState().profile.compagnon && apresStats.total >= 1,
       xp: apresStats.xp - avant.xp,
       niveau: `Niveau ${apresStats.niveau.niveau} · ${titreNiveau(apresStats.niveau.niveau, genre)}`,
       messages: [

@@ -19,20 +19,8 @@ export interface Membre {
   titre: string | null; // titre honorifique principal
   titres: string[];
   fictif: boolean;
-  /** Régularité sur 4 semaines : % des séances prévues réellement faites (plafonné à 100 : en faire plus ne sert à rien). */
-  regularite: number;
-  /** Séances prévues sur la période (0 = pas encore classable). */
-  prevues4s: number;
 }
 
-/** Régularité sur les 28 derniers jours (séances prévues jusqu'à aujourd'hui). */
-export function regularite(sessions: Session[], today: string): { regularite: number; prevues4s: number } {
-  const debut = addDays(today, -27);
-  const fenetre = sessions.filter((s) => s.date >= debut && s.date <= today);
-  const prevues = fenetre.length;
-  const faites = fenetre.filter((s) => s.status === "faite").length;
-  return { regularite: prevues ? Math.min(100, Math.round((faites / prevues) * 100)) : 0, prevues4s: prevues };
-}
 
 export interface Evenement {
   id: string;
@@ -192,7 +180,7 @@ export function membrePersonnage(
   const niveauApres = (k: number) => niveauPour(k * (XP.seance + XP.jourPrevu) + Math.floor(k / XP.serieTous) * XP.serie).niveau;
   return {
     // Niveau affiché borné selon l'elo : environ 3-4 (400), 5-7 (800), 8-10 (1200).
-    membre: { id: p.id, prenom: p.prenom, avatarId: p.avatarId, cadreId: p.cadreId, niveau: Math.max(Math.round(p.elo / 160) + 1, Math.min(Math.round(p.elo / 120), stats.niveau.niveau)), titre: titres[0] ?? null, titres, fictif: true, ...regularite(sessions, today) },
+    membre: { id: p.id, prenom: p.prenom, avatarId: p.avatarId, cadreId: p.cadreId, niveau: Math.max(Math.round(p.elo / 160) + 1, Math.min(Math.round(p.elo / 120), stats.niveau.niveau)), titre: titres[0] ?? null, titres, fictif: true },
     evenements: evenementsProgression(p.id, p.genre, faites, niveauApres, addDays(today, -JOURS_FIL)).filter((e) => e.quand.slice(0, 16) <= maintenant.replace("Z", "")),
   };
 }
@@ -251,7 +239,6 @@ export function membreReel(
       titre: titres[0] ?? null,
       titres,
       fictif: false,
-      ...regularite(donnees.programs.flatMap((p) => p.sessions), today),
     },
     evenements,
   };
