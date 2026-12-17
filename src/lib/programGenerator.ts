@@ -1,22 +1,33 @@
-import {
-  Program,
-  Session,
-  SessionExercise,
-  SetSpec,
-  Objectif,
-  Niveau,
-  Intensite,
-  ExerciseType,
-} from "@/types";
+import { Program, Session, SessionExercise, SetSpec, Objectif, Niveau, Intensite, Exercise, RoleExercice } from "@/types";
 import { EXERCISES } from "./exerciseLibrary";
+
+// =====================================================================
+// Générateur de programmes de renforcement pour coureurs.
+//
+// Principes :
+//  - Chaque séance est construite par « rôles » (genou, hanche, unilatéral,
+//    mollets, gainage, pliométrie, stabilité…) selon un gabarit, pour couvrir
+//    les besoins du coureur au lieu d'empiler des exercices.
+//  - Les variantes tournent toutes les 4 semaines (assez de répétition pour
+//    progresser, assez de variété pour ne pas stagner).
+//  - Périodisation : cycles de 3 semaines progressives + 1 semaine allégée ;
+//    phase de base (technique, endurance musculaire) puis développement
+//    (force, pliométrie) puis affûtage (volume réduit, intensité maintenue,
+//    pas de séance dans les 2 jours avant la course).
+//  - L'objectif oriente le contenu : 5/10 km → puissance et pliométrie ;
+//    semi/marathon → endurance musculaire, mollets, stabilité, affûtage plus long.
+// =====================================================================
+
+type Phase = "base" | "developpement" | "affutage";
 
 function uid(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Calcul en UTC : évite qu'un passage à l'heure d'été/hiver décale une date d'un jour.
 function addDays(dateIso: string, days: number): string {
-  const d = new Date(dateIso);
-  d.setDate(d.getDate() + days);
+  const d = new Date(`${dateIso.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
@@ -29,6 +40,8 @@ function diffWeeks(startIso: string, endIso: string): number {
 function niveauRank(n: Niveau): number {
   return n === "debutant" ? 0 : n === "intermediaire" ? 1 : 2;
 }
+
+const estCourt = (o: Objectif) => o === "5km" || o === "10km";
 
 interface GenerationParams {
   objectif: Objectif;
@@ -63,13 +76,14 @@ export function estimerDureeMinutes(exercises: SessionExercise[], echauffement =
 /**
  * Raccourcit une séance jusqu'à tenir dans la durée visée, par paliers :
  * 3 séries max → 3 exercices → 2 séries → 2 exercices → 1 série → 1 exercice.
- * Les exercices retirés sont pris en fin de liste, en gardant le gainage tant que possible.
+ * La liste reçue est triée par priorité : les exercices retirés sont les derniers
+ * (les moins importants pour la phase), en gardant le gainage tant que possible.
  */
 export function tenirDansDuree(exercises: SessionExercise[], dureeMax: number): SessionExercise[] {
   let exs = exercises;
   const echauffement = echauffementPour(dureeMax);
   const trop = () => estimerDureeMinutes(exs, echauffement) > dureeMax;
-  const estGainage = (e: SessionExercise) => EXERCISES.find((x) => x.id === e.exerciseId)?.type === "gainage";
+  const estGainage = (e: SessionExercise) => EXERCISES.find((x) => x.id === e.exerciseId)?.role === "gainage";
   const limiterSeries = (n: number) => (exs = exs.map((e) => ({ ...e, series: e.series.slice(0, n) })));
   const limiterExercices = (n: number) => {
     while (trop() && exs.length > n) {
@@ -85,203 +99,265 @@ export function tenirDansDuree(exercises: SessionExercise[], dureeMax: number): 
   return exs;
 }
 
-// Détermine la phase d'entraînement en fonction de l'avancement du programme (0..1)
-function getPhase(progress: number): "base" | "developpement" | "affutage" {
-  if (progress >= 0.85) return "affutage";
-  if (progress >= 0.45) return "developpement";
-  return "base";
+// ---------------------------------------------------------------------
+// Périodisation
+// ---------------------------------------------------------------------
+
+export interface SemainePlan {
+  phase: Phase;
+  allegee: boolean; // semaine de récupération (volume réduit)
+  bloc: number; // numéro du cycle de 4 semaines (sert à la rotation des variantes)
+  progression: number; // 0, 1, 2 : avancée dans le cycle
+  derniere: boolean; // semaine de la course
 }
 
-// Exercices privilégiés par phase
-const PHASE_TYPES: Record<string, ExerciseType[]> = {
-  base: ["renforcement_bas", "gainage", "mobilite", "proprioception"],
-  developpement: ["renforcement_bas", "gainage", "pliometrie", "renforcement_haut"],
-  affutage: ["gainage", "mobilite", "proprioception"],
-};
-
-const INTENSITE_FACTOR: Record<Intensite, number> = {
-  legere: 0.8,
-  moderee: 1,
-  intense: 1.2,
-}
-
-function buildSetSpec(
-  exerciseType: ExerciseType,
-  niveau: Niveau,
-  semaineDansPhase: number,
-  intensite: Intensite,
-  avecCharge: boolean
-): SetSpec[] {
-  const factor = INTENSITE_FACTOR[intensite];
-  const baseReps = Math.round((niveau === "debutant" ? 10 : niveau === "intermediaire" ? 12 : 14) * factor);
-  const progressionReps = Math.min(semaineDansPhase * 1, 4); // +1 rep max par semaine, plafonné
-  const nbSeries = niveau === "debutant" ? 2 : 3;
-  const repos = exerciseType === "pliometrie" ? 60 : exerciseType === "gainage" ? 30 : 45;
-
-  const series: SetSpec[] = [];
-  for (let i = 0; i < nbSeries; i++) {
-    if (exerciseType === "gainage" || exerciseType === "proprioception") {
-      const duree = Math.round((20 + niveauRank(niveau) * 10 + semaineDansPhase * 2) * factor);
-      series.push({ id: uid("set"), dureeSecondes: duree, reposSecondes: repos, charge: "poids du corps" });
-    } else if (exerciseType === "pliometrie") {
-      series.push({
-        id: uid("set"),
-        repetitions: Math.round((8 + niveauRank(niveau) * 2) * factor),
-        reposSecondes: repos,
-        charge: "poids du corps",
-      });
-    } else {
-      series.push({
-        id: uid("set"),
-        repetitions: baseReps + progressionReps,
-        reposSecondes: repos,
-        charge: !avecCharge || niveau === "debutant" ? "poids du corps" : "charge légère à modérée",
-      });
+export function planifierSemaines(total: number, objectif: Objectif): SemainePlan[] {
+  const affutage = total <= 3 ? 1 : objectif === "marathon" && total >= 14 ? 3 : estCourt(objectif) ? 1 : 2;
+  const entrainement = Math.max(0, total - affutage);
+  const base = Math.max(1, Math.round(entrainement * 0.45));
+  const plans: SemainePlan[] = [];
+  for (let w = 0; w < total; w++) {
+    const derniere = w === total - 1;
+    if (w >= entrainement) {
+      plans.push({ phase: "affutage", allegee: false, bloc: Math.floor(w / 4), progression: 2, derniere });
+      continue;
     }
+    const k = w % 4;
+    // Pas de semaine allégée juste avant l'affûtage (l'affûtage joue déjà ce rôle).
+    const allegee = k === 3 && w < entrainement - 1;
+    // En semaine allégée, on revient à la prescription du début de cycle (progression 0).
+    plans.push({ phase: w < base ? "base" : "developpement", allegee, bloc: Math.floor(w / 4), progression: allegee ? 0 : Math.min(k, 2), derniere });
   }
-  return series;
+  return plans;
 }
 
-function pickExercisesForSession(
-  phase: "base" | "developpement" | "affutage",
-  niveau: Niveau,
-  seanceIndexDansSemaine: number
-): SessionExercise[] {
-  const priorityTypes = PHASE_TYPES[phase];
-  // Alterne un peu l'accent du jour (bas du corps vs gainage/haut du corps) selon l'indice de la séance
-  const emphasis: ExerciseType =
-    seanceIndexDansSemaine % 2 === 0 ? "renforcement_bas" : (priorityTypes.includes("renforcement_haut") ? "renforcement_haut" : "gainage");
+// ---------------------------------------------------------------------
+// Gabarits de séance (rôles par ordre de priorité)
+// ---------------------------------------------------------------------
 
-  const pool = EXERCISES.filter((e) => niveauRank(e.niveauMin) <= niveauRank(niveau));
-
-  const chosenIds = new Set<string>();
-  const selection: typeof EXERCISES = [];
-
-  // 2 exercices de l'accent du jour
-  pool
-    .filter((e) => e.type === emphasis)
-    .slice(0, 6)
-    .forEach((e, i) => {
-      if (i < 2 && !chosenIds.has(e.id)) {
-        chosenIds.add(e.id);
-        selection.push(e);
-      }
-    });
-
-  // puis on complète avec les autres types prioritaires de la phase
-  for (const t of priorityTypes) {
-    if (selection.length >= 5) break;
-    const candidate = pool.find((e) => e.type === t && !chosenIds.has(e.id));
-    if (candidate) {
-      chosenIds.add(candidate.id);
-      selection.push(candidate);
-    }
-  }
-  // gainage systématique si pas déjà présent
-  if (!selection.some((e) => e.type === "gainage")) {
-    const g = pool.find((e) => e.type === "gainage" && !chosenIds.has(e.id));
-    if (g) selection.push(g);
-  }
-
-  return selection.map((ex, idx) => ({
-    id: uid("sex"),
-    exerciseId: ex.id,
-    series: [],
-    notes: idx === 0 ? "Échauffement articulaire conseillé avant de démarrer." : undefined,
-  }));
+interface Gabarit {
+  nom: string;
+  roles: RoleExercice[];
 }
 
-/** Exercices et séries d'une séance, ajustés à la durée visée. */
-export function construireExercices(
-  phase: "base" | "developpement" | "affutage",
-  niveau: Niveau,
-  semaineDansPhase: number,
-  seanceIndexDansSemaine: number,
-  intensite: Intensite,
-  avecCharge: boolean,
-  dureeMax: number
-): SessionExercise[] {
-  const exercises = pickExercisesForSession(phase, niveau, seanceIndexDansSemaine).map((se) => {
-    const ex = EXERCISES.find((e) => e.id === se.exerciseId)!;
-    return { ...se, series: buildSetSpec(ex.type, niveau, semaineDansPhase, intensite, avecCharge) };
-  });
-  return tenirDansDuree(exercises, dureeMax);
-}
+function gabaritsSemaine(n: number, plan: SemainePlan, objectif: Objectif): Gabarit[] {
+  const court = estCourt(objectif);
+  if (plan.derniere) return [{ nom: "Activation d'avant-course", roles: ["genou", "gainage", "stabilite", "mobilite"] }];
 
-/**
- * Applique une nouvelle durée visée aux séances encore à faire d'un programme :
- * elles sont recalculées (les séances faites ou sautées ne changent pas).
- */
-export function changerDureeMax(program: Program, dureeMax: number, avecCharge: boolean): Program {
-  const parSemaine = new Map<number, Session[]>();
-  for (const s of program.sessions) parSemaine.set(s.semaine, [...(parSemaine.get(s.semaine) ?? []), s]);
-  return {
-    ...program,
-    dureeMaxMinutes: dureeMax,
-    sessions: program.sessions.map((s) => {
-      // Séances faites, sautées ou déjà commencées (ressenti saisi) : inchangées.
-      if ((s.status !== "a_venir" && s.status !== "deplacee") || s.feedbackAvant) return s;
-      const idx = [...(parSemaine.get(s.semaine) ?? [])].sort((a, b) => a.date.localeCompare(b.date)).findIndex((x) => x.id === s.id);
-      const exercises = construireExercices(s.phase, program.niveau, (s.semaine - 1) % 4, Math.max(idx, 0), program.intensite, avecCharge, dureeMax);
-      return {
-        ...s,
-        exercises,
-        dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffementPour(dureeMax)),
-        typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
-      };
-    }),
+  // Pliométrie : dès la base pour 5/10 km (sauts légers hors développement), en développement pour semi/marathon.
+  const plio = plan.phase === "developpement" || court;
+
+  if (plan.phase === "affutage") {
+    const force: Gabarit = { nom: "Entretien force", roles: ["genou", "hanche", "mollets", "gainage", ...(plio ? (["pliometrie"] as RoleExercice[]) : [])] };
+    const stab: Gabarit = { nom: "Stabilité", roles: ["unilateral", "stabilite", "gainage", "mobilite"] };
+    return n === 1 ? [force] : [force, stab];
+  }
+
+  // En développement pour 5/10 km, la pliométrie fait partie des priorités (économie de course) :
+  // elle n'est pas la première retirée quand il faut raccourcir la séance.
+  const force: Gabarit = {
+    nom: "Force",
+    roles:
+      court && plan.phase === "developpement"
+        ? ["genou", "pliometrie", "hanche", "mollets", "unilateral", "gainage"]
+        : court
+          ? ["genou", "hanche", "unilateral", "mollets", "gainage", ...(plio ? (["pliometrie"] as RoleExercice[]) : [])]
+          : ["genou", "mollets", "hanche", "unilateral", "gainage", ...(plio ? (["pliometrie"] as RoleExercice[]) : [])],
   };
+  const stabilite: Gabarit = { nom: "Unilatéral & stabilité", roles: ["unilateral", "hanche", "stabilite", "gainage", "mollets", "haut", "mobilite"] };
+  const puissance: Gabarit = {
+    nom: plio ? "Puissance & prévention" : "Prévention",
+    roles: [plio ? "pliometrie" : "stabilite", "unilateral", "gainage", "mollets", "stabilite", "haut", "mobilite"],
+  };
+  const complete: Gabarit = { nom: "Séance complète", roles: ["genou", "hanche", "unilateral", "mollets", "gainage", plio ? "pliometrie" : "stabilite"] };
+
+  if (n === 1) return [complete];
+  if (n === 2) return [force, stabilite];
+  return [force, puissance, stabilite];
+}
+
+// ---------------------------------------------------------------------
+// Choix des exercices (rotation des variantes)
+// ---------------------------------------------------------------------
+
+function candidats(role: RoleExercice, niveau: Niveau, plan: SemainePlan, avecMateriel: boolean): Exercise[] {
+  return EXERCISES.filter((e) => {
+    if (e.role !== role || niveauRank(e.niveauMin) > niveauRank(niveau)) return false;
+    if (!avecMateriel && e.materiel === "elastique") return false;
+    if (role === "pliometrie") {
+      // Sauts à fort impact : seulement en développement et hors débutant.
+      if (e.impact === "fort" && (plan.phase !== "developpement" || niveau === "debutant")) return false;
+    }
+    return true;
+  });
+}
+
+const ORDRE_EXECUTION: RoleExercice[] = ["pliometrie", "genou", "hanche", "unilateral", "mollets", "haut", "gainage", "stabilite", "mobilite"];
+
+function choisirExercices(gabarit: Gabarit, niveau: Niveau, plan: SemainePlan, indexSeance: number, avecMateriel: boolean): Exercise[] {
+  const choisis: Exercise[] = [];
+  gabarit.roles.forEach((role, r) => {
+    const liste = candidats(role, niveau, plan, avecMateriel).filter((e) => !choisis.some((c) => c.id === e.id));
+    if (liste.length === 0) return;
+    const sel = role.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+    choisis.push(liste[(plan.bloc + indexSeance * 2 + r + sel) % liste.length]);
+  });
+  return choisis;
+}
+
+// ---------------------------------------------------------------------
+// Prescription des séries
+// ---------------------------------------------------------------------
+
+const INTENSITE_FACTOR: Record<Intensite, number> = { legere: 0.85, moderee: 1, intense: 1.15 };
+
+interface Contexte {
+  plan: SemainePlan;
+  niveau: Niveau;
+  intensite: Intensite;
+  objectif: Objectif;
+  avecCharge: boolean;
+}
+
+function mesureDe(e: Exercise): "reps" | "duree" {
+  return e.mesure ?? (e.type === "gainage" || e.type === "proprioception" || e.type === "mobilite" ? "duree" : "reps");
+}
+
+function prescrire(e: Exercise, c: Contexte): { series: SetSpec[]; notes?: string } {
+  const { plan, niveau } = c;
+  const rang = niveauRank(niveau);
+  const f = INTENSITE_FACTOR[c.intensite];
+  const p = plan.progression;
+  const endurance = !estCourt(c.objectif);
+  const charge = c.avecCharge && rang >= 1;
+  const mesure = mesureDe(e);
+  let nb = niveau === "debutant" ? 2 : 3;
+  let reps = 10;
+  let duree = 30;
+  let repos = 45;
+  let chargeTexte = "poids du corps";
+  let notes: string | undefined;
+
+  switch (e.role) {
+    case "genou":
+    case "hanche":
+    case "unilateral":
+      if (mesure === "duree") duree = 30 + 10 * rang + 5 * p + 5 * Math.min(plan.bloc, 3);
+      else if (plan.phase === "base") reps = (niveau === "debutant" ? 10 : 12) + 2 * p;
+      else if (charge) {
+        reps = endurance ? 10 - p : 8 - p;
+        repos = 90;
+        chargeTexte = "lourde (2 répétitions en réserve)";
+      } else {
+        reps = (endurance ? 15 : 12) + 2 * p;
+        chargeTexte = "poids du corps, descente lente (3 s)";
+      }
+      if (e.role === "unilateral" || e.id === "pont_ischio_unipodal" || e.id === "souleve_terre_roumain_unilateral") notes = "Répétitions par jambe.";
+      break;
+    case "mollets":
+      reps = plan.phase === "developpement" && !endurance && charge ? 12 - p : (endurance ? 18 : 15) + 2 * p;
+      if (plan.phase === "developpement" && !endurance && charge) chargeTexte = "lourde (2 répétitions en réserve)";
+      if (e.id === "mollets_unipodal") notes = "Répétitions par jambe, descente lente.";
+      break;
+    case "gainage":
+      duree = 20 + 10 * rang + 5 * p + 5 * Math.min(plan.bloc, 3) + (endurance ? 10 : 0);
+      repos = 30;
+      if (mesure === "reps") reps = 8 + 2 * p;
+      break;
+    case "stabilite":
+      repos = 30;
+      reps = 12 + 2 * p;
+      duree = 25 + 10 * rang + 5 * p;
+      notes = "Par côté.";
+      break;
+    case "pliometrie":
+      repos = 75;
+      reps = e.impact === "fort" ? 6 + 2 * p + rang : 15 + 5 * p;
+      if (endurance) reps = Math.round(reps * 0.7);
+      notes = "Contacts au sol courts et dynamiques ; arrête si la qualité baisse.";
+      break;
+    case "haut":
+      nb = 2;
+      reps = 10 + 2 * p;
+      break;
+    case "mobilite":
+      nb = 2;
+      repos = 15;
+      reps = 10;
+      duree = 40;
+      notes = "Par côté, amplitude progressive.";
+      break;
+  }
+
+  // Semaine allégée : une série de moins et volume réduit d'environ 20 %.
+  // Affûtage : une série de moins, intensité conservée.
+  if (plan.allegee || plan.phase === "affutage") nb = Math.max(1, nb - 1);
+  const volume = plan.allegee ? 0.8 : 1;
+  if (plan.derniere) nb = 1;
+
+  const series: SetSpec[] = Array.from({ length: nb }, () =>
+    mesure === "duree"
+      ? { id: uid("set"), dureeSecondes: Math.round((duree * f * volume) / 5) * 5, reposSecondes: repos, charge: chargeTexte }
+      : { id: uid("set"), repetitions: Math.max(4, Math.round(reps * f * volume)), reposSecondes: repos, charge: chargeTexte }
+  );
+  return { series, notes };
+}
+
+/** Exercices et séries d'une séance, ajustés à la durée visée puis remis dans l'ordre d'exécution. */
+function construireSeance(gabarit: Gabarit, indexSeance: number, c: Contexte, dureeMax: number): SessionExercise[] {
+  // L'élastique fait partie du matériel « charges additionnelles » du profil.
+  const exercices = choisirExercices(gabarit, c.niveau, c.plan, indexSeance, c.avecCharge);
+  const prioritaires = exercices.map((ex) => {
+    const { series, notes } = prescrire(ex, c);
+    return { id: uid("sex"), exerciseId: ex.id, series, notes } as SessionExercise;
+  });
+  const role = (se: SessionExercise) => EXERCISES.find((e) => e.id === se.exerciseId)!.role;
+  return tenirDansDuree(prioritaires, dureeMax).sort((a, b) => ORDRE_EXECUTION.indexOf(role(a)) - ORDRE_EXECUTION.indexOf(role(b)));
+}
+
+function titreSeance(gabarit: Gabarit, plan: SemainePlan, semaine: number): string {
+  if (plan.derniere) return "Activation d'avant-course";
+  if (plan.phase === "affutage") return `Affûtage · ${gabarit.nom}`;
+  if (plan.allegee) return `Semaine allégée · ${gabarit.nom}`;
+  return `${gabarit.nom} · Semaine ${semaine}`;
 }
 
 export function generateProgram(params: GenerationParams): Program {
   const programId = uid("prog");
   const totalWeeks = diffWeeks(params.dateDebut, params.dateCompetition);
+  const plans = planifierSemaines(totalWeeks, params.objectif);
+  const dureeMax = params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT;
+  const derniereDate = addDays(params.dateCompetition, -3); // aucune séance dans les 2 jours avant la course
+  const jours = [...params.joursDisponibles].sort((a, b) => a - b);
   const sessions: Session[] = [];
 
-  // Répartit les jours disponibles sur la semaine (triés), cycle si moins de jours que de séances
-  const jours = [...params.joursDisponibles].sort((a, b) => a - b);
+  plans.forEach((plan, week) => {
+    const gabarits = gabaritsSemaine(params.seancesParSemaine, plan, params.objectif);
+    const nb = plan.derniere ? 1 : params.seancesParSemaine;
+    const lundiSemaine = addDays(params.dateDebut, week * 7 - ((new Date(`${params.dateDebut.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7));
+    const c: Contexte = { plan, niveau: params.niveau, intensite: params.intensite, objectif: params.objectif, avecCharge: params.avecCharge ?? true };
 
-  for (let week = 0; week < totalWeeks; week++) {
-    const progress = week / totalWeeks;
-    const phase = getPhase(progress);
-    // numéro de semaine au sein de la phase courante (pour la progression des charges)
-    const semaineDansPhase = week % 4;
-
-    for (let s = 0; s < params.seancesParSemaine; s++) {
+    for (let s = 0; s < nb; s++) {
       const jourSemaine = jours.length > 0 ? jours[s % jours.length] : (1 + s * 2) % 7;
-      // date du lundi de la semaine "week"
-      const lundiSemaine = addDays(params.dateDebut, week * 7 - new Date(params.dateDebut).getDay() + 1);
-      const offsetJour = (jourSemaine - 1 + 7) % 7;
-      const dateSeance = addDays(lundiSemaine, offsetJour);
+      const dateSeance = addDays(lundiSemaine, (jourSemaine + 6) % 7);
+      if (dateSeance < params.dateDebut || dateSeance > derniereDate) continue;
 
-      const exercisesAvecSeries = construireExercices(
-        phase,
-        params.niveau,
-        semaineDansPhase,
-        s,
-        params.intensite,
-        params.avecCharge ?? true,
-        params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT
-      );
-
-      const typesPrincipaux = Array.from(new Set(exercisesAvecSeries.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type)));
-
-      const dureeEstimee = estimerDureeMinutes(exercisesAvecSeries, echauffementPour(params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT));
-
+      const gabarit = gabarits[s % gabarits.length];
+      const exercises = construireSeance(gabarit, s, c, dureeMax);
       sessions.push({
         id: uid("sess"),
         programId,
         date: dateSeance,
-        titre: phase === "affutage" ? `Séance d'affûtage ${semaineDansPhase + 1}` : `Semaine ${week + 1} · Séance ${s + 1}`,
-        typesPrincipaux,
-        dureeEstimeeMinutes: Math.round(dureeEstimee),
+        titre: titreSeance(gabarit, plan, week + 1),
+        typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
+        dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffementPour(dureeMax)),
         semaine: week + 1,
-        phase,
-        exercises: exercisesAvecSeries,
+        phase: plan.phase,
+        exercises,
         status: "a_venir",
       });
     }
-  }
+  });
 
   return {
     id: programId,
@@ -294,10 +370,32 @@ export function generateProgram(params: GenerationParams): Program {
     seancesParSemaine: params.seancesParSemaine,
     joursDisponibles: params.joursDisponibles,
     intensite: params.intensite,
-    dureeMaxMinutes: params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT,
+    dureeMaxMinutes: dureeMax,
     statut: "actif",
-    sessions: sessions.sort((a, b) => a.date.localeCompare(b.date)),
+    sessions,
     createdAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Applique une nouvelle durée visée aux séances encore à faire d'un programme.
+ * Le programme est régénéré avec les mêmes paramètres, et chaque séance à venir
+ * reprend le contenu de la séance correspondante (même semaine, même rang).
+ * Les séances faites, sautées ou déjà commencées ne changent pas.
+ */
+export function changerDureeMax(program: Program, dureeMax: number, avecCharge: boolean): Program {
+  const neuf = generateProgram({ ...program, avecCharge, dureeMaxMinutes: dureeMax });
+  const cle = (s: Session, liste: Session[]) => `${s.semaine}-${liste.filter((x) => x.semaine === s.semaine).sort((a, b) => a.date.localeCompare(b.date)).indexOf(s)}`;
+  const parCle = new Map(neuf.sessions.map((s) => [cle(s, neuf.sessions), s]));
+  return {
+    ...program,
+    dureeMaxMinutes: dureeMax,
+    sessions: program.sessions.map((s) => {
+      if ((s.status !== "a_venir" && s.status !== "deplacee") || s.feedbackAvant) return s;
+      const modele = parCle.get(cle(s, program.sessions));
+      if (!modele) return s;
+      return { ...s, titre: modele.titre, exercises: modele.exercises, dureeEstimeeMinutes: modele.dureeEstimeeMinutes, typesPrincipaux: modele.typesPrincipaux };
+    }),
   };
 }
 

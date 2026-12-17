@@ -17,7 +17,6 @@ export default function NouveauProgrammePage() {
   const [dateCompetition, setDateCompetition] = useState("");
   const [dateDebut, setDateDebut] = useState(new Date().toISOString().slice(0, 10));
   const [niveau, setNiveau] = useState<Niveau>("intermediaire");
-  const [vma, setVma] = useState("");
   const [seancesParSemaine, setSeancesParSemaine] = useState(2);
   const [jours, setJours] = useState<number[]>([1, 4]);
   const [intensite, setIntensite] = useState<Intensite>("moderee");
@@ -47,7 +46,6 @@ export default function NouveauProgrammePage() {
       dateCompetition,
       dateDebut,
       niveau,
-      vma: vma ? Number(vma) : undefined,
       seancesParSemaine,
       joursDisponibles: jours,
       intensite,
@@ -112,18 +110,6 @@ export default function NouveauProgrammePage() {
               </button>
             ))}
           </div>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium">VMA (facultatif, en km/h)</label>
-          <input
-            type="number"
-            step="0.1"
-            value={vma}
-            onChange={(e) => setVma(e.target.value)}
-            placeholder="ex: 14.5"
-            className="w-full rounded-xl border border-neutral-200 p-2.5 text-sm"
-          />
         </div>
 
         <div>

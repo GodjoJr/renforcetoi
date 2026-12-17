@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+
 import { useStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { labelObjectif, DUREES_POSSIBLES } from "@/lib/programGenerator";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { naviguerEnRechargeant } from "@/lib/navigation";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
 import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound } from "lucide-react";
@@ -15,7 +16,6 @@ import CodeSecret from "@/components/CodeSecret";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
-  const router = useRouter();
   const { profile, programs, updateProfile, setProgramActif, setDureeMax } = useStore(
     useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, setDureeMax: s.setDureeMax }))
   );
@@ -34,8 +34,7 @@ export default function ProfilPage() {
     if (!supabase) return;
     setDeconnexionEnCours(true);
     await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    naviguerEnRechargeant("/login");
   }
 
   return (

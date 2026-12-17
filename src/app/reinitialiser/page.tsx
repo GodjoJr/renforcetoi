@@ -1,8 +1,9 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { naviguerEnRechargeant } from "@/lib/navigation";
 import ChampMotDePasse from "@/components/ChampMotDePasse";
 import { KeyRound } from "lucide-react";
 
@@ -13,7 +14,6 @@ import { KeyRound } from "lucide-react";
 //  - ?code=... (modèle d'email par défaut de Supabase : le lien doit être ouvert
 //    dans le navigateur où la demande a été faite)
 function Reinitialisation() {
-  const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
   const [etat, setEtat] = useState<"verification" | "pret" | "invalide" | "termine">("verification");
@@ -89,7 +89,7 @@ function Reinitialisation() {
         {etat === "termine" && (
           <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800">
             Mot de passe modifié : ton nouveau mot de passe est actif.
-            <button onClick={() => router.replace("/")} className="mt-3 w-full rounded-xl bg-emerald-600 py-2.5 font-semibold text-white">
+            <button onClick={() => naviguerEnRechargeant("/")} className="mt-3 w-full rounded-xl bg-emerald-600 py-2.5 font-semibold text-white">
               Aller à l&apos;accueil
             </button>
           </div>

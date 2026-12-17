@@ -1,12 +1,12 @@
 "use client";
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { naviguerEnRechargeant } from "@/lib/navigation";
 import { Lock, UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
 import clsx from "clsx";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
   const supabase = getSupabaseClient();
@@ -47,8 +47,7 @@ function LoginForm() {
       setErreur("Email ou mot de passe incorrect.");
       return;
     }
-    router.push(next);
-    router.refresh();
+    naviguerEnRechargeant(next);
   }
 
   async function handleOubli(e: React.FormEvent) {
@@ -86,8 +85,7 @@ function LoginForm() {
         setMode("connexion");
         return;
       }
-        router.push(next);
-      router.refresh();
+      naviguerEnRechargeant(next);
     } catch {
       setChargement(false);
       setErreur("Une erreur est survenue.");

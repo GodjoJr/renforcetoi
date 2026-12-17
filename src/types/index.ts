@@ -29,6 +29,18 @@ export const EXERCISE_TYPE_COLORS: Record<ExerciseType, { bg: string; text: stri
   proprioception: { bg: "bg-amber-100", text: "text-amber-700", ring: "ring-amber-300", dot: "bg-amber-500" },
 };
 
+// Rôle d'un exercice dans une séance (sert à construire des séances équilibrées).
+export type RoleExercice =
+  | "genou" // dominante genou bilatérale (squat…)
+  | "hanche" // dominante hanche, chaîne postérieure (soulevé de terre, pont…)
+  | "unilateral" // travail sur une jambe (fentes, montée sur marche…)
+  | "mollets" // mollets, tendon d'Achille, pied
+  | "gainage"
+  | "pliometrie"
+  | "stabilite" // fessiers moyens, chevilles, proprioception
+  | "haut" // haut du corps
+  | "mobilite";
+
 export interface Exercise {
   id: string;
   nom: string;
@@ -37,6 +49,10 @@ export interface Exercise {
   conseils?: string;
   muscles: string[];
   niveauMin: Niveau;
+  role: RoleExercice;
+  mesure?: "reps" | "duree"; // défaut : durée pour gainage/proprioception/mobilité, sinon répétitions
+  impact?: "faible" | "fort"; // pliométrie : intensité des réceptions
+  materiel?: "elastique" | "chaise"; // matériel simple nécessaire
 }
 
 export interface SetSpec {

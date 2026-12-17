@@ -1,16 +1,28 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
+import { usePathname } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { naviguerEnRechargeant } from "@/lib/navigation";
+
+// Pages accessibles sans être connecté (le reste redirige vers /login).
+const PAGES_PUBLIQUES = ["/login", "/reinitialiser"];
 
 // Évite les problèmes d'hydratation SSR/CSR avec zustand+persist, et
 // synchronise le profil local avec le compte Supabase connecté. Si un autre
 // compte était utilisé précédemment sur cet appareil, le store repart à zéro
 // (voir syncWithAuthUser dans src/lib/store.ts) pour ne jamais mélanger les
 // données de deux utilisateurs sur un même appareil.
+//
+// Garde côté client : le proxy serveur protège les pages, mais une app déjà
+// chargée (ou rouverte depuis l'écran d'accueil) peut changer de page sans
+// repasser par le serveur. Sans session, on renvoie donc vers /login.
 export default function StoreProvider({ children }: { children: React.ReactNode }) {
   const [storeReady, setStoreReady] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [connecte, setConnecte] = useState(true);
+  const pathname = usePathname();
+  const pagePublique = PAGES_PUBLIQUES.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const syncWithAuthUser = useStore((s) => s.syncWithAuthUser);
   const resetToGuest = useStore((s) => s.resetToGuest);
 
@@ -29,6 +41,7 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     }
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      setConnecte(!!session?.user);
       if (session?.user) {
         const prenomCompte = (session.user.user_metadata as { prenom?: string } | null)?.prenom;
         syncWithAuthUser(session.user.id, prenomCompte);
@@ -41,7 +54,12 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     return () => subscription.subscription.unsubscribe();
   }, [syncWithAuthUser, resetToGuest]);
 
-  if (!storeReady || !authChecked) {
+  const redirection = authChecked && !connecte && !pagePublique;
+  useEffect(() => {
+    if (redirection) naviguerEnRechargeant(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [redirection, pathname]);
+
+  if (!storeReady || !authChecked || redirection) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-neutral-50">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />

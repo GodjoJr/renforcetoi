@@ -66,7 +66,7 @@ export default function CodeSecret() {
           data-form-type="other"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="NOEL2026"
+          placeholder="BIENVENUE"
           className="min-w-0 flex-1 rounded-xl border border-neutral-200 p-2.5 text-sm uppercase"
           autoCapitalize="characters"
           autoComplete="off"
