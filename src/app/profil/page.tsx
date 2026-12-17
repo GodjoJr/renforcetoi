@@ -3,18 +3,19 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
-import { labelObjectif, DUREES_POSSIBLES } from "@/lib/programGenerator";
+import { labelObjectif } from "@/lib/programGenerator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
-import { Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
+import { Pencil, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
 import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre, Program } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
 import RappelsPush from "@/components/RappelsPush";
+import ReglagesProgramme from "@/components/ReglagesProgramme";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { etatBadges, nombrePaliers, COULEUR_PALIER } from "@/lib/badges";
@@ -22,12 +23,13 @@ import IndicateurSync from "@/components/IndicateurSync";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
-  const { profile, programs, updateProfile, setProgramActif, setDureeMax, deleteProgram } = useStore(
-    useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, setDureeMax: s.setDureeMax, deleteProgram: s.deleteProgram }))
+  const { profile, programs, updateProfile, setProgramActif, deleteProgram } = useStore(
+    useShallow((s) => ({ profile: s.profile, programs: s.programs, updateProfile: s.updateProfile, setProgramActif: s.setProgramActif, deleteProgram: s.deleteProgram }))
   );
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
   const programmeActif = programs.find((p) => p.statut === "actif");
+  const [programmeEdite, setProgrammeEdite] = useState<string | null>(null);
   const [programmeASupprimer, setProgrammeASupprimer] = useState<Program | null>(null);
   const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
   const [estAdmin, setEstAdmin] = useState(false);
@@ -176,6 +178,14 @@ export default function ProfilPage() {
                 </p>
               </button>
               <button
+                onClick={() => setProgrammeEdite(programmeEdite === p.id ? null : p.id)}
+                className={`flex w-10 shrink-0 items-center justify-center ${programmeEdite === p.id ? "text-orange-600" : "text-neutral-400"}`}
+                aria-label={`Modifier le programme ${p.nom}`}
+                aria-expanded={programmeEdite === p.id}
+              >
+                <Pencil size={16} />
+              </button>
+              <button
                 onClick={() => setProgrammeASupprimer(p)}
                 className="flex w-11 shrink-0 items-center justify-center text-neutral-400"
                 aria-label={`Supprimer le programme ${p.nom}`}
@@ -186,25 +196,10 @@ export default function ProfilPage() {
           ))}
           {programs.length > 1 && <p className="text-[11px] text-neutral-400">Touche un programme pour le rendre actif.</p>}
         </div>
-        {programmeActif && (
-          <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
-            <p className="text-sm font-medium">Durée maximale des séances</p>
-            <p className="mb-2 text-xs text-neutral-400">S&apos;applique aux séances à venir de « {programmeActif.nom} ».</p>
-            <div className="grid grid-cols-6 gap-1.5">
-              {DUREES_POSSIBLES.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setDureeMax(programmeActif.id, d)}
-                  className={`rounded-xl border py-2 text-xs font-semibold ${
-                    (programmeActif.dureeMaxMinutes ?? 0) === d ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-200 text-neutral-600"
-                  }`}
-                >
-                  {d} min
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {(() => {
+          const p = programs.find((x) => x.id === programmeEdite);
+          return p ? <ReglagesProgramme key={`${p.id}-${p.maj ?? ""}`} programme={p} /> : null;
+        })()}
       </section>
 
       <section className="mb-6">

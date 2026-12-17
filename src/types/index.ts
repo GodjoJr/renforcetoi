@@ -105,6 +105,7 @@ export interface Session {
   dateInitiale?: string; // si déplacée, conserve la date d'origine
   dateRealisation?: string;
   notesAdaptation?: string;
+  repartition?: Partial<Record<ExerciseType, number>>; // personnalisation : poids de chaque catégorie (0-100)
   maj?: string; // date de dernière modification (fusion de la synchronisation) // ajustement automatique décidé après la séance précédente
   // Ajustement selon le ressenti d'avant séance : la version prévue est conservée
   // pour pouvoir y revenir ou recalculer si le ressenti est saisi à nouveau.

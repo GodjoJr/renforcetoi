@@ -9,7 +9,7 @@ import {
   FeedbackApres,
   UserProfile,
 } from "@/types";
-import { generateProgram, adapterProchaineSeance, changerDureeMax } from "./programGenerator";
+import { generateProgram, adapterProchaineSeance, changerDureeMax, personnaliser, modifierReglages, type Repartition, type ReglagesProgramme } from "./programGenerator";
 import { todayISO, parseISO } from "./gamification";
 import { echanger, passerRetard, replanifier } from "./replanification";
 import { ajusterSeance, ContexteSeance } from "./ajustementSeance";
@@ -39,6 +39,10 @@ interface Store extends AppState {
   swapSessions: (idA: string, idB: string) => void;
   /** Change la durée visée des séances et recalcule celles qui restent à faire. */
   setDureeMax: (programId: string, minutes: number) => void;
+  /** Nouveaux réglages : recalcule les séances à venir, sans toucher aux passées. */
+  modifierProgramme: (programId: string, reglages: ReglagesProgramme) => void;
+  /** Recompose une seule séance selon une répartition ; null = contenu d'origine. */
+  personnaliserSeance: (sessionId: string, repartition: Repartition | null) => void;
   /** Revient à la version prévue de la séance (annule l'ajustement du jour). */
   annulerAjustement: (sessionId: string) => void;
   skipSession: (sessionId: string) => void;
@@ -180,6 +184,17 @@ export const useStore = create<Store>()(
           })),
         })),
 
+      personnaliserSeance: (sessionId, repartition) =>
+        set((state) => ({
+          programs: state.programs.map((p) =>
+            p.sessions.some((s) => s.id === sessionId) ? personnaliser(p, sessionId, repartition, state.profile.chargeActivee) : p
+          ),
+        })),
+      modifierProgramme: (programId, reglages) =>
+        set((state) => {
+          const aujourdhui = new Date().toLocaleDateString("fr-CA");
+          return { programs: state.programs.map((p) => (p.id === programId ? modifierReglages(p, reglages, state.profile.chargeActivee, aujourdhui) : p)) };
+        }),
       setDureeMax: (programId, minutes) =>
         set((state) => ({
           programs: state.programs.map((p) => (p.id === programId ? changerDureeMax(p, minutes, state.profile.chargeActivee) : p)),

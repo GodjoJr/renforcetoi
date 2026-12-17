@@ -1,4 +1,4 @@
-import { Program, Session, SessionExercise, SetSpec, Objectif, Niveau, Intensite, Exercise, RoleExercice } from "@/types";
+import { Program, Session, SessionExercise, SetSpec, Objectif, Niveau, Intensite, Exercise, ExerciseType, RoleExercice } from "@/types";
 import { EXERCISES } from "./exerciseLibrary";
 
 // =====================================================================
@@ -465,4 +465,115 @@ export function adapterProchaineSeance(program: Program): Program {
         : s
     ),
   };
+}
+
+
+// ---------- Personnalisation d'une séance ----------
+export type Repartition = Partial<Record<ExerciseType, number>>;
+
+/** Répartition actuelle d'une séance (part de chaque catégorie, en %). */
+export function repartitionDe(exercises: SessionExercise[]): Repartition {
+  const r: Repartition = {};
+  for (const se of exercises) {
+    const t = EXERCISES.find((e) => e.id === se.exerciseId)?.type;
+    if (t) r[t] = (r[t] ?? 0) + 1;
+  }
+  const total = exercises.length || 1;
+  for (const k of Object.keys(r) as ExerciseType[]) r[k] = Math.round((r[k]! / total) * 100);
+  return r;
+}
+
+/** Nombre d'exercices par catégorie (plus forts restes), au moins 1 pour toute catégorie demandée. */
+function quotas(repartition: Repartition, places: number): [ExerciseType, number][] {
+  const actifs = (Object.entries(repartition) as [ExerciseType, number][]).filter(([, v]) => v > 0);
+  const somme = actifs.reduce((t, [, v]) => t + v, 0) || 1;
+  const bruts = actifs.map(([t, v]) => [t, (v / somme) * places] as const);
+  const q = new Map(bruts.map(([t, x]) => [t, Math.max(1, Math.floor(x))]));
+  let reste = places - [...q.values()].reduce((a, b) => a + b, 0);
+  for (const [t] of [...bruts].sort((a, b) => (b[1] % 1) - (a[1] % 1))) {
+    if (reste <= 0) break;
+    q.set(t, q.get(t)! + 1);
+    reste--;
+  }
+  return [...q.entries()];
+}
+
+/**
+ * Recompose une séance selon une répartition par catégorie (ex. 100 % gainage).
+ * Mêmes règles que le générateur : niveau, matériel, impacts des sauts, phase
+ * du programme, prescription des séries et durée maximale.
+ */
+export function composerSeance(program: Program, session: Session, repartition: Repartition, avecCharge: boolean): Session {
+  const plans = planifierSemaines(diffWeeks(program.dateDebut, program.dateCompetition), program.objectif);
+  const plan = plans[Math.min(plans.length - 1, Math.max(0, session.semaine - 1))];
+  const c: Contexte = { plan, niveau: program.niveau, intensite: program.intensite, objectif: program.objectif, avecCharge };
+  const dureeMax = program.dureeMaxMinutes ?? DUREE_MAX_DEFAUT;
+  const places = Math.max(3, Math.min(8, session.exercises.length || 5));
+  const graine = session.id.split("").reduce((a, ch) => a + ch.charCodeAt(0), 0);
+
+  const choisis: SessionExercise[] = [];
+  for (const [type, n] of quotas(repartition, places)) {
+    const liste = EXERCISES.filter(
+      (e) =>
+        e.type === type &&
+        niveauRank(e.niveauMin) <= niveauRank(program.niveau) &&
+        (avecCharge || e.materiel !== "elastique") &&
+        !(e.impact === "fort" && (plan.phase !== "developpement" || program.niveau === "debutant"))
+    );
+    if (liste.length === 0) continue;
+    const pris: SessionExercise[] = [];
+    for (let i = 0; i < n; i++) {
+      const ex = liste[(graine + i) % liste.length];
+      const deja = pris.find((p) => p.exerciseId === ex.id);
+      if (deja) {
+        // Plus de places que d'exercices différents : une série de plus.
+        deja.series = [...deja.series, { ...deja.series[0], id: uid("set") }];
+        continue;
+      }
+      const { series, notes } = prescrire(ex, c);
+      pris.push({ id: uid("sex"), exerciseId: ex.id, series, notes });
+    }
+    choisis.push(...pris);
+  }
+  const role = (se: SessionExercise) => EXERCISES.find((e) => e.id === se.exerciseId)!.role;
+  const exercises = tenirDansDuree(choisis, dureeMax).sort((a, b) => ORDRE_EXECUTION.indexOf(role(a)) - ORDRE_EXECUTION.indexOf(role(b)));
+  return {
+    ...session,
+    exercises,
+    repartition,
+    dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffementPour(dureeMax)),
+    typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
+  };
+}
+
+/** Personnalise une seule séance (le reste du programme ne change pas) ; repartition null = contenu prévu. */
+export function personnaliser(program: Program, sessionId: string, repartition: Repartition | null, avecCharge: boolean): Program {
+  const cible = program.sessions.find((s) => s.id === sessionId);
+  if (!cible) return program;
+  let nouvelle: Session;
+  if (repartition) nouvelle = composerSeance(program, cible, repartition, avecCharge);
+  else {
+    const origine = generateProgram({ ...program, avecCharge, dureeMaxMinutes: program.dureeMaxMinutes });
+    const cle = (s: Session, liste: Session[]) => `${s.semaine}-${liste.filter((x) => x.semaine === s.semaine).sort((a, b) => a.date.localeCompare(b.date)).indexOf(s)}`;
+    const m = origine.sessions.find((s) => cle(s, origine.sessions) === cle(cible, program.sessions));
+    const { repartition: _ancienne, ...sans } = cible;
+    void _ancienne;
+    nouvelle = m ? { ...sans, exercises: m.exercises, dureeEstimeeMinutes: m.dureeEstimeeMinutes, typesPrincipaux: m.typesPrincipaux } : sans;
+  }
+  return { ...program, sessions: program.sessions.map((s) => (s.id === sessionId ? nouvelle : s)) };
+}
+
+// ---------- Modification des réglages d'un programme en cours ----------
+export type ReglagesProgramme = Pick<Program, "intensite" | "seancesParSemaine" | "joursDisponibles" | "dureeMaxMinutes">;
+
+/**
+ * Applique de nouveaux réglages (intensité, séances par semaine, jours, durée)
+ * à la suite du programme. Les séances passées, faites, sautées ou commencées
+ * ne sont jamais modifiées ; les séances à venir sont recalculées.
+ */
+export function modifierReglages(program: Program, reglages: ReglagesProgramme, avecCharge: boolean, aujourdhui: string): Program {
+  const neuf = generateProgram({ ...program, ...reglages, avecCharge });
+  const conservees = program.sessions.filter((s) => s.date < aujourdhui || s.status === "faite" || s.status === "manquee" || !!s.feedbackAvant);
+  const futures = neuf.sessions.filter((s) => s.date >= aujourdhui && !conservees.some((c) => c.date === s.date));
+  return { ...program, ...reglages, sessions: [...conservees, ...futures].sort((a, b) => a.date.localeCompare(b.date)) };
 }

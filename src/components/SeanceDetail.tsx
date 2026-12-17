@@ -9,6 +9,7 @@ import { formatDateLong } from "@/lib/utils";
 import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
 import { ChevronLeft, Clock, Play, CalendarClock, Check } from "lucide-react";
 import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
+import PersonnaliserSeance from "@/components/PersonnaliserSeance";
 import Echauffement from "@/components/Echauffement";
 import { echauffementPour, DUREE_MAX_DEFAUT } from "@/lib/programGenerator";
 import clsx from "clsx";
@@ -176,6 +177,7 @@ export default function SeanceDetail({ id }: { id: string }) {
           <CalendarClock size={14} /> Déplacer cette séance
         </button>
       )}
+      {!dejaFaite && etape === "avant" && !session.feedbackAvant && <PersonnaliserSeance key={session.repartition ? JSON.stringify(session.repartition) : "origine"} session={session} />}
       {afficherDeplacement && (
         <div className="mt-2 flex items-center gap-2">
           <input type="date" value={nouvelleDate} onChange={(e) => setNouvelleDate(e.target.value)} className="rounded-xl border border-neutral-200 p-2 text-sm" />
