@@ -3,6 +3,7 @@ import { getCadre } from "@/lib/cadres";
 import clsx from "clsx";
 
 const TAILLES = {
+  xs: { box: 36, texte: "text-lg", deco: 9 },
   sm: { box: 44, texte: "text-xl", deco: 11 },
   md: { box: 56, texte: "text-2xl", deco: 13 },
   lg: { box: 88, texte: "text-4xl", deco: 18 },

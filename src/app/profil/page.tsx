@@ -86,7 +86,7 @@ export default function ProfilPage() {
         {choixAvatarOuvert && (
           <div className="mt-4 border-t border-neutral-100 pt-4">
             <p className="mb-2 text-xs text-neutral-500">
-              {nbDebloques}/{AVATAR_OPTIONS.length} avatars débloqués · touche un cadenas pour voir comment l&apos;obtenir
+              {nbDebloques}/{avatars.length} avatars débloqués · touche un cadenas pour voir comment l&apos;obtenir
             </p>
             <div className="grid grid-cols-6 gap-2">
               {avatars.map(({ avatar: a, debloque: ok }) => {
@@ -313,6 +313,21 @@ export default function ProfilPage() {
       </section>
 
       <RappelsPush />
+
+      <section className="mt-6 rounded-2xl bg-white p-4 shadow-sm">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            Personnages fictifs dans le Club
+            <span className="block text-xs text-neutral-400">Noé, Léna et Hugo suivent ton programme à leur rythme pour te challenger.</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={!profile.masquerPersonnages}
+            onChange={(e) => updateProfile({ masquerPersonnages: !e.target.checked })}
+            className="h-5 w-5 shrink-0 accent-orange-500"
+          />
+        </label>
+      </section>
 
       {estAdmin && (
         <Link href="/admin" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white">

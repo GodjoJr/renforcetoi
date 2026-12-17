@@ -1,0 +1,119 @@
+import { NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { estAdmin, estBloque, utilisateurCourant } from "@/lib/supabase/admin";
+import { assainir, membrePersonnage, membreReel, PERSONNAGES, reactionsPersonnages, referenceParDefaut, type Evenement, type Membre } from "@/lib/club";
+import { computeStats, avatarDebloque, todayISO } from "@/lib/gamification";
+import { CADRES, cadreDebloque } from "@/lib/cadres";
+import { extrasDepuisCodes } from "@/lib/recompenses";
+import { AVATAR_PARRAINAGE, codeParrainage, SEANCES_PARRAINAGE } from "@/lib/parrainage";
+import type { DonneesSynchronisees } from "@/lib/store";
+
+export const runtime = "nodejs";
+
+/**
+ * Club : membres (vrais comptes + personnages), fil d'activité et réactions,
+ * parrainage du compte connecté. Tout ce qui est public est recalculé ici à
+ * partir des données assainies (anti-triche) et des codes réellement utilisés.
+ */
+export async function GET() {
+  const moi = await utilisateurCourant();
+  if (!moi) return NextResponse.json({ error: "Non connecté." }, { status: 401 });
+  const admin = await getSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "Indisponible." }, { status: 503 });
+
+  const { data: liste, error } = await admin.auth.admin.listUsers({ perPage: 100 });
+  if (error) return NextResponse.json({ error: "Club indisponible." }, { status: 500 });
+  const tous = liste.users.filter((u) => !estBloque(u));
+
+  // Visibles : soi-même, ses amis (ajoutés par code) et son parrain / ses filleuls.
+  const { data: liens } = await admin.from("amis").select("ami_id").eq("user_id", moi.id);
+  const amis = new Set((liens ?? []).map((l) => l.ami_id as string));
+  const moiComplet = tous.find((u) => u.id === moi.id);
+  if (moiComplet?.user_metadata?.parrain) amis.add(moiComplet.user_metadata.parrain as string);
+  for (const u of tous) if (u.user_metadata?.parrain === moi.id) amis.add(u.id);
+  const users = tous.filter((u) => u.id === moi.id || amis.has(u.id));
+  const ids = users.map((u) => u.id);
+
+  const [{ data: lignes }, { data: utilises }, { data: secrets }, { data: reactions }] = await Promise.all([
+    admin.from("donnees_utilisateur").select("user_id, donnees").in("user_id", ids),
+    admin.from("codes_utilises").select("code, user_id").in("user_id", ids),
+    admin.from("codes_secrets").select("code, recompenses"),
+    admin.from("reactions").select("evenement, user_id, emoji").in("user_id", ids),
+  ]);
+  const donnees = new Map((lignes ?? []).map((l) => [l.user_id as string, l.donnees as DonneesSynchronisees]));
+  const recompensesCode = new Map((secrets ?? []).map((s) => [s.code as string, s.recompenses as string[]]));
+  const today = todayISO();
+
+  // Séances assainies et nombre de séances faites, pour le parrainage.
+  const programmes = new Map(users.map((u) => [u.id, assainir(donnees.get(u.id)?.programs ?? [], today)]));
+  const faitesDe = (id: string) => (programmes.get(id) ?? []).flatMap((p) => p.sessions).filter((s) => s.status === "faite").length;
+  const filleulsDe = (id: string) => users.filter((u) => u.user_metadata?.parrain === id);
+  const parrainageReussi = (id: string) => {
+    const parrain = users.find((u) => u.id === users.find((x) => x.id === id)?.user_metadata?.parrain);
+    return filleulsDe(id).some((f) => faitesDe(f.id) >= SEANCES_PARRAINAGE) || (!!parrain && faitesDe(id) >= SEANCES_PARRAINAGE);
+  };
+
+  const membres: Membre[] = [];
+  const evenements: Evenement[] = [];
+  for (const u of users) {
+    const d = donnees.get(u.id);
+    const codes = (utilises ?? [])
+      .filter((c) => c.user_id === u.id)
+      .map((c) => ({ code: c.code as string, recompenses: recompensesCode.get(c.code as string) ?? [], date: "" }));
+    if (parrainageReussi(u.id)) codes.push({ code: "PARRAINAGE", recompenses: [`avatar:${AVATAR_PARRAINAGE}`], date: "" });
+    const extras = extrasDepuisCodes(codes);
+    const progs = programmes.get(u.id) ?? [];
+    const stats = computeStats(progs, extras, today);
+    const toutAutorise = estAdmin(u);
+    const r = membreReel(
+      { id: u.id, prenom: (d?.profile?.prenom || (u.user_metadata?.prenom as string) || "Membre").slice(0, 30) },
+      { programs: progs, genre: d?.profile?.genre, avatarId: d?.profile?.avatarId, cadreId: d?.profile?.cadreId },
+      stats,
+      {
+        avatar: (id) => toutAutorise || avatarDebloque(id, stats),
+        cadre: (id) => toutAutorise || CADRES.some((c) => c.id === id && cadreDebloque(c, stats, extras.cadres)),
+      },
+      today
+    );
+    membres.push(r.membre);
+    evenements.push(...r.evenements);
+  }
+  // Personnages calés sur le programme actif du compte connecté.
+  const reference = (programmes.get(moi.id) ?? []).find((p) => p.statut === "actif")?.sessions ?? referenceParDefaut(today);
+  for (const p of PERSONNAGES) {
+    const r = membrePersonnage(p, reference, today);
+    membres.push(r.membre);
+    evenements.push(...r.evenements);
+  }
+
+  evenements.sort((a, b) => b.quand.localeCompare(a.quand));
+  const fil = evenements.slice(0, 80).map((e) => {
+    const toutes = [
+      ...(reactions ?? []).filter((r) => r.evenement === e.id).map((r) => ({ membreId: r.user_id as string, emoji: r.emoji as string })),
+      ...reactionsPersonnages(e),
+    ];
+    const parEmoji = new Map<string, { emoji: string; qui: string[]; ids: string[]; moi: boolean }>();
+    for (const r of toutes) {
+      const auteur = membres.find((m) => m.id === r.membreId);
+      if (!auteur) continue; // réaction d'un compte qui n'est pas (ou plus) ami
+      const x = parEmoji.get(r.emoji) ?? { emoji: r.emoji, qui: [], ids: [], moi: false };
+      x.qui.push(auteur.prenom);
+      x.ids.push(auteur.id);
+      if (r.membreId === moi.id) x.moi = true;
+      parEmoji.set(r.emoji, x);
+    }
+    return { ...e, reactions: [...parEmoji.values()] };
+  });
+
+  return NextResponse.json({
+    moi: moi.id,
+    membres: membres.sort((a, b) => Number(a.fictif) - Number(b.fictif) || b.niveau - a.niveau),
+    evenements: fil,
+    parrainage: {
+      code: codeParrainage(moi.id),
+      filleuls: filleulsDe(moi.id).map((f) => ({ prenom: membres.find((m) => m.id === f.id)?.prenom ?? "Ami", seances: Math.min(faitesDe(f.id), SEANCES_PARRAINAGE) })),
+      objectif: SEANCES_PARRAINAGE,
+      recompense: parrainageReussi(moi.id),
+    },
+  });
+}

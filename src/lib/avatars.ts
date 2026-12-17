@@ -3,6 +3,7 @@ export interface AvatarOption {
   emoji: string;
   fond: string; // couleur de fond (hex fixe : identique en mode jour et nuit, toujours opaque)
   exclusif?: boolean; // obtenable uniquement avec un code secret
+  cache?: boolean; // invisible dans la liste tant qu'il n'est pas débloqué
 }
 
 // Panel fixe d'avatars (emoji animaux + fond pastel). Les fonds sont clairs et de teinte
@@ -33,7 +34,13 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   { id: "papillon", emoji: "🦋", fond: "#fef3c7", exclusif: true },
   { id: "paon", emoji: "🦚", fond: "#f3e8ff", exclusif: true },
   { id: "coeur", emoji: "❤️", fond: "#fce7f3", exclusif: true },
+  // Exclusif parrainage : débloqué pour le parrain et l'ami parrainé (3 séances faites)
+  { id: "girafe", emoji: "🦒", fond: "#e0f2fe", exclusif: true },
+  // Avatar des personnages fictifs du Club : caché, uniquement par code secret
+  { id: "robot", emoji: "🤖", fond: "#e5e7eb", exclusif: true, cache: true },
 ];
+
+export const AVATAR_PARRAINAGE_ID = "girafe";
 
 export function getAvatar(id: string | undefined): AvatarOption {
   return AVATAR_OPTIONS.find((a) => a.id === id) ?? AVATAR_OPTIONS[0];

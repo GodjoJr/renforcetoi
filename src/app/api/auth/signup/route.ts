@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { parrainDepuisCode } from "@/lib/parrainage";
 import { attenteRestante, ipDe, messageAttente, noterEchec, noterSucces } from "@/lib/tentatives";
 
 export const runtime = "nodejs";
@@ -46,7 +47,13 @@ export async function POST(request: Request) {
   const attente = await attenteRestante(admin, cleTentative);
   if (attente > 0) return NextResponse.json({ error: messageAttente(attente), attente }, { status: 429 });
 
+  // Code d'invitation général, ou code de parrainage d'un membre (AMI-XXXXXX).
+  let parrain: { id: string } | null = null;
   if (!safeEqual(inviteCode, inviteCodeEnv)) {
+    const { data: tous } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    parrain = parrainDepuisCode(inviteCode, tous?.users ?? []);
+  }
+  if (!safeEqual(inviteCode, inviteCodeEnv) && !parrain) {
     await noterEchec(admin, cleTentative);
     // Message volontairement générique pour ne pas aider un attaquant à deviner le code.
     return NextResponse.json({ error: "Code d'invitation ou informations invalides." }, { status: 403 });
@@ -81,7 +88,7 @@ export async function POST(request: Request) {
     email,
     password,
     email_confirm: true, // application privée à accès restreint : pas de vérification par email nécessaire
-    user_metadata: { prenom },
+    user_metadata: parrain ? { prenom, parrain: parrain.id } : { prenom },
   });
 
   if (createError) {

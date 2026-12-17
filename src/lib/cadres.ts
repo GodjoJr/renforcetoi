@@ -47,6 +47,14 @@ export const CADRES: Cadre[] = [
     test: (s) => s.niveau.niveau >= 6,
   },
   {
+    id: "argent",
+    nom: "Argent",
+    anneau: "conic-gradient(#8e9aa6, #f8fafc, #a7b1bb, #e2e8f0, #8e9aa6)",
+    brillant: true,
+    label: "Atteindre le niveau 8",
+    test: (s) => s.niveau.niveau >= 8,
+  },
+  {
     id: "flammes",
     nom: "Flammes",
     anneau: "conic-gradient(#b91c1c, #f97316, #facc15, #f97316, #b91c1c)",
@@ -107,6 +115,16 @@ export const CADRES: Cadre[] = [
     brillant: true,
     label: "Atteindre le niveau 20",
     test: (s) => s.niveau.niveau >= 20,
+  },
+  {
+    id: "saison",
+    nom: "Étoile de saison",
+    anneau: "conic-gradient(#0f766e, #5eead4, #0d9488, #99f6e4, #0f766e)",
+    deco: { emoji: "🏅", nombre: 3, arc: [200, 340] },
+    animDeco: "scintille",
+    brillant: true,
+    label: "Réussir une saison : 80 % des séances sur 6 semaines",
+    test: (s) => s.saisonsReussies >= 1,
   },
 ];
 

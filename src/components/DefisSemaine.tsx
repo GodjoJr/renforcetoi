@@ -20,7 +20,7 @@ export default function DefisSemaine({ defis, mission }: { defis: Defi[]; missio
             <div className={clsx("h-full rounded-full", mission.reussi ? "bg-amber-400" : "bg-violet-400")} style={{ width: `${Math.round((mission.actuel / mission.objectif) * 100)}%` }} />
           </div>
           <p className="mt-1 text-[11px] text-neutral-400">
-            {mission.actuel}/{mission.objectif} · récompense : {mission.medaille.titre} (unique, à collectionner)
+            {mission.actuel}/{mission.objectif} · récompense : {mission.medaille.titre}, à collectionner
           </p>
         </div>
       )}

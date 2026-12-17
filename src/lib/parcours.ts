@@ -1,8 +1,7 @@
 // Parcours de récompenses : avatars et cadres alternent, une récompense par
 // séance complétée (la n-ième séance débloque l'élément n de la liste).
 // Une séance ne fait gagner qu'une séance au compteur : on ne peut donc jamais
-// débloquer deux récompenses en même temps. Tout est obtenu en 22 séances,
-// soit moins de 3 mois à 2 séances par semaine.
+// débloquer deux récompenses en même temps. Tout est obtenu en 23 séances.
 
 export type ElementParcours = { type: "avatar" | "cadre"; id: string };
 
@@ -13,6 +12,7 @@ export const PARCOURS: ElementParcours[] = [
   { type: "cadre", id: "feuilles" },
   { type: "avatar", id: "pieuvre" },
   { type: "cadre", id: "fer" },
+  { type: "cadre", id: "argent" },
   { type: "avatar", id: "grenouille" },
   { type: "cadre", id: "flammes" },
   { type: "avatar", id: "pingouin" },

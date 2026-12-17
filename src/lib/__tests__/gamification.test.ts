@@ -5,14 +5,13 @@ import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { programme, faireSeancesPassees } from "./helpers";
 
 describe("gamification", () => {
-  it("un niveau tous les 500 XP", () => {
+  it("courbe de niveaux : 200 XP pour le niveau 2, puis +50 par niveau, plafonnée à 600", () => {
     expect(niveauPour(0).niveau).toBe(1);
-    expect(niveauPour(499).niveau).toBe(1);
-    expect(niveauPour(500).niveau).toBe(2);
-    expect(niveauPour(2600).niveau).toBe(6);
+    expect(niveauPour(450).niveau).toBe(3); // 200 + 250
+    expect(niveauPour(449).niveau).toBe(2);
   });
 
-  it("300 XP par séance et +100 XP par série de 3", () => {
+  it("+100 XP par série de 3", () => {
     const p = faireSeancesPassees(programme({ semainesPassees: 3 }));
     const s = computeStats([p]);
     expect(s.total).toBeGreaterThanOrEqual(5);
@@ -30,12 +29,12 @@ describe("gamification", () => {
     expect(s.streak).toBeGreaterThan(6);
   });
 
-  it("débloque au plus une récompense (avatar ou cadre) par séance", () => {
+  it("débloque au plus une récompense du parcours par séance", () => {
     const p = programme({ semainesPassees: 14 });
     const passees = p.sessions.filter((s) => s.date < new Date().toISOString().slice(0, 10));
     const compter = () => {
       const st = computeStats([{ ...p, sessions: [...p.sessions] }]);
-      return AVATAR_OPTIONS.filter((a) => avatarDebloque(a.id, st)).length + CADRES.filter((c) => cadreDebloque(c, st)).length;
+      return AVATAR_OPTIONS.filter((a) => avatarDebloque(a.id, st)).length + CADRES.filter((c) => c.id !== "saison" && cadreDebloque(c, st)).length;
     };
     let avant = compter();
     for (const s of passees) {
@@ -44,5 +43,23 @@ describe("gamification", () => {
       expect(apres - avant).toBeLessThanOrEqual(1);
       avant = apres;
     }
+  });
+});
+
+describe("progression rapide", () => {
+  it("niveaux rapides au début", async () => {
+    const { niveauPour } = await import("@/lib/gamification");
+    expect(niveauPour(199).niveau).toBe(1);
+    expect(niveauPour(200).niveau).toBe(2);
+    expect(niveauPour(1000).niveau).toBeGreaterThanOrEqual(4); // ~3 séances
+  });
+
+  it("tous les titres sont obtenus en 8 semaines à 2 séances par semaine", async () => {
+    const { titresDe, TITRES_POSSIBLES } = await import("@/lib/titres");
+    const p = faireSeancesPassees(programme({ semainesPassees: 8, seances: 2 }));
+    p.sessions = p.sessions.map((s) => (s.status === "faite" ? { ...s, feedbackAvant: { sommeil: 4, motivation: 4, fatigue: 2, courbatures: 2 } } : s));
+    const s = computeStats([p]);
+    // le titre médaille dépend du calendrier (mois) : tous les autres doivent être obtenus
+    expect(titresDe(s, "femme").length).toBeGreaterThanOrEqual(TITRES_POSSIBLES.length - 2);
   });
 });

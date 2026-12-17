@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, CalendarDays, Dumbbell, BarChart3, User } from "lucide-react";
+import { Home, CalendarDays, Dumbbell, BarChart3, User, Users } from "lucide-react";
 import clsx from "clsx";
 
 const TABS = [
   { href: "/", label: "Accueil", icon: Home },
   { href: "/planning", label: "Planning", icon: CalendarDays },
-  { href: "/entrainement", label: "Entraînement", icon: Dumbbell },
+  { href: "/entrainement", label: "Séance", icon: Dumbbell },
   { href: "/statistiques", label: "Stats", icon: BarChart3 },
+  { href: "/club", label: "Club", icon: Users },
   { href: "/profil", label: "Profil", icon: User },
 ];
 

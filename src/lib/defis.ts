@@ -3,11 +3,11 @@ import { getExercise } from "./exerciseLibrary";
 import { addDays, parseISO } from "./gamification";
 
 // Défis hebdomadaires (3 par semaine, rapportent de l'XP) et mission mensuelle
-// (récompensée par une médaille unique du mois). Tout est calculé à partir des
+// (récompensée par une médaille unique du mois, seuil caché entre 50 et 70 %). Tout est calculé à partir des
 // séances : les défis passés comptent aussi, et un même historique donne
 // toujours les mêmes défis (tirage déterministe à partir de la date).
 
-export const XP_DEFI = 150;
+export const XP_DEFI = 200;
 
 export interface Defi {
   id: string;
@@ -40,13 +40,14 @@ const aLHeure = (s: Session) => !s.dateInitiale && (!s.dateRealisation || s.date
 
 /** Volume d'une liste de séances par famille (sur les exercices réellement présents). */
 function volume(sessions: Session[]) {
-  const v = { fentes: 0, sauts: 0, mollets: 0, gainageSec: 0 };
+  const v = { fentes: 0, sauts: 0, mollets: 0, gainageSec: 0, squats: 0 };
   for (const s of sessions)
     for (const se of s.exercises) {
       const ex = getExercise(se.exerciseId);
       if (!ex) continue;
       for (const set of se.series) {
         if (ex.id.startsWith("fentes")) v.fentes += set.repetitions ?? 0;
+        if (ex.id.startsWith("squat")) v.squats += set.repetitions ?? 0;
         if (ex.role === "pliometrie") v.sauts += set.repetitions ?? 0;
         if (ex.role === "mollets") v.mollets += set.repetitions ?? 0;
         if (ex.role === "gainage") v.gainageSec += set.dureeSecondes ?? 0;
@@ -106,7 +107,15 @@ export function defisDeLaSemaine(debut: string, toutes: Session[]): Defi[] {
 
 const EMOJI_MOIS = ["❄️", "💘", "🌱", "🌸", "🌼", "☀️", "🏖️", "🌻", "🍂", "🎃", "🍁", "🎄"];
 
-/** Mission du mois (accessible : ~60-70 % de ce qui est prévu), récompensée par une médaille unique. */
+/**
+ * Mission du mois : l'objectif affiché correspond à tout ce qui est prévu dans
+ * le mois (séances, squats, gainage…), mais la médaille est accordée avant :
+ * à un seuil caché, propre à chaque mois, entre 50 % et 70 % de l'objectif.
+ */
+export function seuilMission(mois: string): number {
+  return 0.5 + (graine(`mission:${mois}`) % 21) / 100; // 0,50 à 0,70
+}
+
 export function missionDuMois(mois: string, toutes: Session[]): Mission | null {
   const duMois = toutes.filter((s) => s.date.startsWith(mois));
   if (duMois.length === 0) return null;
@@ -115,20 +124,26 @@ export function missionDuMois(mois: string, toutes: Session[]): Mission | null {
   const date = parseISO(`${mois}-01`);
   const nomMois = date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   const medaille: Medaille = { mois, emoji: EMOJI_MOIS[date.getMonth()], titre: `Médaille de ${nomMois}` };
+  const seuil = seuilMission(mois);
+  const prevu = volume(duMois);
+  const fait = volume(faites);
 
-  const base = { mois, medaille };
-  const type = date.getMonth() % 3;
-  const gainagePrevu = volume(duMois).gainageSec / 60;
-  if (type === 2 && gainagePrevu >= 6) {
-    const objectif = Math.max(5, Math.round(gainagePrevu * 0.6));
-    const actuel = Math.floor(volume(faites).gainageSec / 60);
-    return { ...base, emoji: "🧱", titre: `Cumule ${objectif} min de gainage ce mois-ci`, actuel: Math.min(actuel, objectif), objectif, reussi: actuel >= objectif };
+  const mission = (emoji: string, titre: string, actuel: number, objectif: number): Mission => {
+    const reussi = actuel >= Math.max(1, Math.ceil(objectif * seuil));
+    // Une fois la médaille obtenue, la barre est pleine : le seuil n'est jamais visible.
+    return { mois, medaille, emoji, titre, actuel: reussi ? objectif : Math.min(actuel, objectif), objectif, reussi };
+  };
+
+  const candidates: Mission[] = [mission("🏅", `Fais tes ${n} séances du mois`, faites.length, n)];
+  if (n >= 4) candidates.push(mission("📅", `Fais tes ${n} séances le jour prévu`, faites.filter(aLHeure).length, n));
+  if (prevu.squats >= 60) candidates.push(mission("🏋️", `Réalise ${prevu.squats} squats ce mois-ci`, fait.squats, prevu.squats));
+  if (prevu.gainageSec >= 360) {
+    const min = Math.round(prevu.gainageSec / 60);
+    candidates.push(mission("🧱", `Cumule ${min} min de gainage ce mois-ci`, Math.floor(fait.gainageSec / 60), min));
   }
-  if (type === 1) {
-    const objectif = Math.max(2, Math.round(n * 0.5));
-    const actuel = faites.filter(aLHeure).length;
-    return { ...base, emoji: "📅", titre: `Fais ${objectif} séances le jour prévu ce mois-ci`, actuel: Math.min(actuel, objectif), objectif, reussi: actuel >= objectif };
-  }
-  const objectif = Math.max(2, Math.round(n * 0.7));
-  return { ...base, emoji: "🏅", titre: `Fais ${objectif} séances ce mois-ci`, actuel: Math.min(faites.length, objectif), objectif, reussi: faites.length >= objectif };
+  if (prevu.sauts >= 60) candidates.push(mission("🐇", `Enchaîne ${prevu.sauts} sauts ce mois-ci`, fait.sauts, prevu.sauts));
+  if (prevu.mollets >= 80) candidates.push(mission("🦶", `Fais ${prevu.mollets} montées sur pointes ce mois-ci`, fait.mollets, prevu.mollets));
+  if (n >= 4) candidates.push(mission("📝", `Note ton ressenti avant tes ${n} séances du mois`, faites.filter((s) => s.feedbackAvant).length, n));
+  if (prevu.fentes >= 60) candidates.push(mission("🦵", `Réalise ${prevu.fentes} fentes ce mois-ci`, fait.fentes, prevu.fentes));
+  return candidates[graine(`type:${mois}`) % candidates.length];
 }

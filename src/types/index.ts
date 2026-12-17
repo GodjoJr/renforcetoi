@@ -150,6 +150,7 @@ export interface UserProfile {
   genre?: Genre; // pour accorder les textes (titres de niveau, bilans…) ; absent = non renseigné
   codesActives?: CodeActive[]; // codes secrets déjà utilisés
   statsMasquees?: string[];
+  masquerPersonnages?: boolean; // Club : cacher les personnages fictifs
   maj?: string; // date de dernière modification du profil (fusion de la synchronisation) // identifiants des blocs masqués sur la page Statistiques
   cadreId?: string; // cadre décoratif autour de l'avatar (voir src/lib/cadres.ts)
   avatarId: string; // identifiant d'avatar choisi dans AVATAR_OPTIONS (voir src/lib/avatars.ts)

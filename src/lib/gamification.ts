@@ -39,12 +39,21 @@ const onPlannedDay = (s: Session) => !s.dateInitiale && (!s.dateRealisation || s
 // Progression volontairement rapide : un niveau tous les 500 XP, une séance
 // faite rapporte 300 XP, +100 XP à chaque série de 3 séances d'affilée, et
 // des jalons rapportent des bonus (voir JALONS).
-export const XP = { seance: 300, serie: 100, serieTous: 3 };
-export const XP_PAR_NIVEAU = 500;
+export const XP = { seance: 300, serie: 100, serieTous: 3, jourPrevu: 50, ressenti: 25, commentaire: 25 };
 
+/** XP d'une séance faite : 300, +50 le jour prévu, +25 ressenti noté, +25 commentaire (jusqu'à 400). */
 export function sessionXp(s: Session): number {
-  return isDone(s) ? XP.seance : 0;
+  if (!isDone(s)) return 0;
+  return (
+    XP.seance +
+    (onPlannedDay(s) ? XP.jourPrevu : 0) +
+    (s.feedbackAvant ? XP.ressenti : 0) +
+    (s.feedbackApres?.commentaire?.trim() ? XP.commentaire : 0)
+  );
 }
+
+/** XP pour passer du niveau n au suivant : 200 au début, +50 par niveau, plafonné à 600. */
+export const coutNiveau = (n: number) => Math.min(600, 150 + 50 * n);
 
 // Titres par paliers de niveaux : [niveau minimum, [femme, homme, neutre]]
 const TITRES: [number, [string, string, string]][] = [
@@ -71,12 +80,16 @@ export function titreNiveau(niveau: number, genre: Genre | undefined): string {
   return accord(genre, f, h, n);
 }
 
-/** Niveau illimité : un niveau tous les XP_PAR_NIVEAU points. */
+/** Niveau illimité, rapide au début (200 XP pour le niveau 2, 250 pour le 3…, puis 600 par niveau). */
 export function niveauPour(xp: number) {
-  const niveau = Math.floor(Math.max(0, xp) / XP_PAR_NIVEAU) + 1;
-  const min = (niveau - 1) * XP_PAR_NIVEAU;
-  const suivant = niveau * XP_PAR_NIVEAU;
-  return { niveau, xpNiveau: min, xpSuivant: suivant as number | null, progression: (xp - min) / XP_PAR_NIVEAU };
+  let niveau = 1;
+  let min = 0;
+  while (xp >= min + coutNiveau(niveau)) {
+    min += coutNiveau(niveau);
+    niveau++;
+  }
+  const cout = coutNiveau(niveau);
+  return { niveau, xpNiveau: min, xpSuivant: (min + cout) as number | null, progression: (Math.max(0, xp) - min) / cout };
 }
 
 // ---------- Jalons (bonus d'XP ponctuels) ----------
@@ -85,18 +98,24 @@ export interface Jalon {
   emoji: string;
   titre: string;
   xp: number;
-  atteint: (s: Omit<GamiStats, "xp" | "niveau" | "jalons" | "defisReussis" | "xpDefis" | "defisCourants" | "missionCourante" | "medailles">) => boolean;
+  atteint: (s: Omit<GamiStats, "xp" | "niveau" | "jalons" | "defisReussis" | "xpDefis" | "defisCourants" | "missionCourante" | "medailles" | "saisonsReussies">) => boolean;
 }
 
 export const JALONS: Jalon[] = [
   { id: "seances_1", emoji: "🥇", titre: "Première séance", xp: 200, atteint: (s) => s.total >= 1 },
+  { id: "seances_2", emoji: "✌️", titre: "2 séances", xp: 100, atteint: (s) => s.total >= 2 },
+  { id: "seances_3", emoji: "🥉", titre: "3 séances", xp: 150, atteint: (s) => s.total >= 3 },
+  { id: "serie_3", emoji: "🔗", titre: "Première série de 3", xp: 150, atteint: (s) => s.streakRecord >= 3 },
   { id: "seances_5", emoji: "🔥", titre: "5 séances", xp: 250, atteint: (s) => s.total >= 5 },
+  { id: "seances_7", emoji: "🎲", titre: "7 séances", xp: 250, atteint: (s) => s.total >= 7 },
   { id: "seances_10", emoji: "💪", titre: "10 séances", xp: 400, atteint: (s) => s.total >= 10 },
+  { id: "seances_15", emoji: "🎖️", titre: "15 séances", xp: 500, atteint: (s) => s.total >= 15 },
   { id: "seances_20", emoji: "🏆", titre: "20 séances", xp: 600, atteint: (s) => s.total >= 20 },
   { id: "seances_30", emoji: "⭐", titre: "30 séances", xp: 800, atteint: (s) => s.total >= 30 },
   { id: "seances_50", emoji: "🌟", titre: "50 séances", xp: 1000, atteint: (s) => s.total >= 50 },
   { id: "seances_100", emoji: "👑", titre: "100 séances", xp: 2000, atteint: (s) => s.total >= 100 },
   { id: "semaine_1", emoji: "📅", titre: "Première semaine complète", xp: 200, atteint: (s) => s.semainesCompletes >= 1 },
+  { id: "semaines_2", emoji: "🗒️", titre: "2 semaines complètes", xp: 250, atteint: (s) => s.semainesCompletes >= 2 },
   { id: "semaines_4", emoji: "🗓️", titre: "4 semaines complètes", xp: 400, atteint: (s) => s.semainesCompletes >= 4 },
   { id: "semaines_8", emoji: "📆", titre: "8 semaines complètes", xp: 600, atteint: (s) => s.semainesCompletes >= 8 },
   { id: "serie_6", emoji: "⚡", titre: "Série de 6 séances", xp: 300, atteint: (s) => s.streakRecord >= 6 },
@@ -138,7 +157,13 @@ export interface GamiStats {
   defisCourants: Defi[]; // défis de la semaine en cours
   missionCourante: Mission | null; // mission du mois en cours
   medailles: Medaille[]; // médailles des missions mensuelles réussies
+  saisonsReussies: number; // blocs de 6 semaines à au moins 80 % des séances (cadre et titre de saison)
 }
+
+/** Saison = 6 semaines consécutives (terminées) avec au moins 80 % des séances prévues faites. */
+export const SAISON_SEMAINES = 6;
+export const SAISON_SEUIL = 0.8;
+export const SAISON_MIN_SEANCES = 6;
 
 function allSessions(programs: Program[]): Session[] {
   // Programme mis de côté (archivé) : ses séances faites comptent toujours, ses séances restantes non.
@@ -248,6 +273,19 @@ function calculerStats(programs: Program[], extras: ExtrasCodes | undefined, tod
     if (m === moisCourant) missionCourante = mission;
   }
 
+  // Saisons : blocs successifs de 6 semaines terminées, réussis à 80 % des séances prévues.
+  const semainesFinies = [...semaines.values()].filter((w) => w.debut < weekStart(today)).sort((a, b) => a.debut.localeCompare(b.debut));
+  let saisonsReussies = 0;
+  for (let i = 0; i + SAISON_SEMAINES <= semainesFinies.length; ) {
+    const bloc = semainesFinies.slice(i, i + SAISON_SEMAINES);
+    const prevues = bloc.reduce((t, w) => t + w.prevues, 0);
+    const faites = bloc.reduce((t, w) => t + w.faites, 0);
+    if (prevues >= SAISON_MIN_SEANCES && faites >= prevues * SAISON_SEUIL) {
+      saisonsReussies++;
+      i += SAISON_SEMAINES; // blocs distincts
+    } else i++;
+  }
+
   const xp =
     sessions.reduce((acc, s) => acc + sessionXp(s), 0) + bonusSerie + jalons.reduce((a, j) => a + j.xp, 0) + xpDefis + (extras?.bonusXp ?? 0);
   return {
@@ -260,6 +298,7 @@ function calculerStats(programs: Program[], extras: ExtrasCodes | undefined, tod
     defisCourants,
     missionCourante,
     medailles,
+    saisonsReussies,
   };
 }
 
@@ -325,7 +364,9 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
 /** Avatars débloqués d'abord, puis les verrouillés du plus accessible au plus difficile. */
 export function avatarsTries(stats: GamiStats): { avatar: AvatarOption; debloque: boolean }[] {
   const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : seancesRequises("avatar", id) ?? 0);
-  return AVATAR_OPTIONS.map((avatar) => ({ avatar, debloque: avatarDebloque(avatar.id, stats) })).sort(
+  return AVATAR_OPTIONS.map((avatar) => ({ avatar, debloque: avatarDebloque(avatar.id, stats) }))
+    .filter((a) => a.debloque || !a.avatar.cache)
+    .sort(
     (a, b) => Number(b.debloque) - Number(a.debloque) || r(a.avatar.id) - r(b.avatar.id)
   );
 }

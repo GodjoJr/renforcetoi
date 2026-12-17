@@ -143,3 +143,29 @@ grant select on public.donnees_utilisateur to service_role;
 --        ) $$
 --   );
 -- Pour arrêter : select cron.unschedule('rappels-renforcetoi');
+
+-- ---------------------------------------------------------------------
+-- Club : réactions (emoji) aux événements du fil d'activité, voir /api/club.
+-- Accès réservé au serveur.
+-- ---------------------------------------------------------------------
+create table if not exists reactions (
+  evenement text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  emoji text not null check (emoji in ('👏', '💪', '🔥', '❤️', '😂')),
+  cree_le timestamptz not null default now(),
+  primary key (evenement, user_id)
+);
+alter table reactions enable row level security;
+grant select, insert, update, delete on public.reactions to service_role;
+grant select on public.codes_utilises to service_role;
+
+-- Club : amis ajoutés avec leur code (lien réciproque, deux lignes).
+create table if not exists amis (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  ami_id uuid not null references auth.users(id) on delete cascade,
+  cree_le timestamptz not null default now(),
+  primary key (user_id, ami_id),
+  check (user_id <> ami_id)
+);
+alter table amis enable row level security;
+grant select, insert, update, delete on public.amis to service_role;

@@ -18,15 +18,15 @@ interface Famille {
 }
 
 const FAMILLES: Famille[] = [
-  { id: "seances", nom: "Séances", emoji: "🏃", unite: "séances", seuils: [5, 15, 30] },
-  { id: "fentes", nom: "Fentes", emoji: "🦵", unite: "fentes", seuils: [50, 150, 300] },
-  { id: "squats", nom: "Squats", emoji: "🏋️", unite: "squats", seuils: [50, 120, 250] },
-  { id: "chaine", nom: "Chaîne arrière", emoji: "🍑", unite: "répétitions (ponts, soulevés…)", seuils: [100, 300, 600] },
-  { id: "mollets", nom: "Mollets d'acier", emoji: "🦶", unite: "montées sur pointes", seuils: [100, 300, 600] },
-  { id: "sauts", nom: "Ressorts", emoji: "🐇", unite: "sauts", seuils: [50, 150, 300] },
-  { id: "gainage", nom: "Gainage", emoji: "🧱", unite: "minutes de gainage", seuils: [5, 15, 30] },
-  { id: "stabilite", nom: "Équilibre", emoji: "🤸", unite: "répétitions de stabilité", seuils: [50, 150, 300] },
-  { id: "haut", nom: "Haut du corps", emoji: "💪", unite: "répétitions (pompes, rowing…)", seuils: [20, 60, 120] },
+  { id: "seances", nom: "Séances", emoji: "🏃", unite: "séances", seuils: [3, 8, 16] },
+  { id: "fentes", nom: "Fentes", emoji: "🦵", unite: "fentes", seuils: [30, 90, 180] },
+  { id: "squats", nom: "Squats", emoji: "🏋️", unite: "squats", seuils: [30, 75, 150] },
+  { id: "chaine", nom: "Chaîne arrière", emoji: "🍑", unite: "répétitions (ponts, soulevés…)", seuils: [60, 180, 360] },
+  { id: "mollets", nom: "Mollets d'acier", emoji: "🦶", unite: "montées sur pointes", seuils: [60, 180, 360] },
+  { id: "sauts", nom: "Ressorts", emoji: "🐇", unite: "sauts", seuils: [30, 90, 180] },
+  { id: "gainage", nom: "Gainage", emoji: "🧱", unite: "minutes de gainage", seuils: [3, 9, 18] },
+  { id: "stabilite", nom: "Équilibre", emoji: "🤸", unite: "répétitions de stabilité", seuils: [30, 90, 180] },
+  { id: "haut", nom: "Haut du corps", emoji: "💪", unite: "répétitions (pompes, rowing…)", seuils: [12, 36, 72] },
 ];
 
 export const COULEUR_PALIER: Record<Palier, string> = {

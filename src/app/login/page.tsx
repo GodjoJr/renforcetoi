@@ -237,7 +237,7 @@ function LoginForm() {
               <input
                 type={voirCode ? "text" : "password"}
                 required
-                placeholder="Code d'invitation"
+                placeholder="Code d'invitation ou de parrainage"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
                 className="w-full rounded-xl border border-neutral-200 p-3 pr-11 text-sm"

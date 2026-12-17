@@ -36,6 +36,17 @@ describe("mission du mois", () => {
     const m = missionDuMois(moisPasse, p.sessions);
     expect(m).not.toBeNull();
     expect(m!.objectif).toBeGreaterThanOrEqual(2);
+    expect(m!.actuel).toBe(m!.objectif); // médaille obtenue : barre pleine
     expect(computeStats([p]).medailles.map((x) => x.mois)).toContain(moisPasse);
+  });
+});
+
+describe("seuil caché de la mission", () => {
+  it("varie entre 50 % et 70 % selon le mois", async () => {
+    const { seuilMission } = await import("@/lib/defis");
+    const seuils = Array.from({ length: 24 }, (_, i) => seuilMission(`2026-${String((i % 12) + 1).padStart(2, "0")}${i > 11 ? "x" : ""}`));
+    expect(Math.min(...seuils)).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...seuils)).toBeLessThanOrEqual(0.7);
+    expect(new Set(seuils).size).toBeGreaterThan(3);
   });
 });
