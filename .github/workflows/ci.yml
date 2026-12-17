@@ -31,3 +31,7 @@ jobs:
       - name: Build
         # Sans variables Supabase, l'app se construit en mode local (sans authentification).
         run: npm run build
+      - name: Navigateur des tests de bout en bout
+        run: npx playwright install --with-deps chromium
+      - name: Tests de bout en bout
+        run: npm run test:e2e

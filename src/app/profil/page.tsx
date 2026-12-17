@@ -16,6 +16,7 @@ import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
 import RappelsPush from "@/components/RappelsPush";
 import SignalerProbleme from "@/components/SignalerProbleme";
+import SupprimerCompte from "@/components/SupprimerCompte";
 import ReglagesProgramme from "@/components/ReglagesProgramme";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
@@ -358,6 +359,7 @@ export default function ProfilPage() {
       )}
 
       {supabaseActif && <SignalerProbleme />}
+      {supabaseActif && <SupprimerCompte />}
       <Link href="/mentions-legales" className="mt-4 block text-center text-xs text-neutral-400 underline">
         Mentions légales et confidentialité
       </Link>

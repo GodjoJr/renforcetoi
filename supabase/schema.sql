@@ -186,3 +186,22 @@ create table if not exists signalements (
 alter table signalements enable row level security;
 grant select, insert, delete on public.signalements to service_role;
 grant usage, select on sequence signalements_id_seq to service_role;
+
+-- ---------------------------------------------------------------------
+-- Suivi des erreurs : plantages remontés automatiquement par l'app,
+-- lus dans Admin → Erreurs. Accès réservé au serveur.
+-- ---------------------------------------------------------------------
+create table if not exists erreurs (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  prenom text,
+  message text not null,
+  pile text,
+  page text,
+  appareil text,
+  version text,
+  cree_le timestamptz not null default now()
+);
+alter table erreurs enable row level security;
+grant select, insert, delete on public.erreurs to service_role;
+grant usage, select on sequence erreurs_id_seq to service_role;

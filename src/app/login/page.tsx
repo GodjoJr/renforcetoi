@@ -256,6 +256,7 @@ function LoginForm() {
           )}
 
           {erreur && <p className="text-sm text-red-600">{erreur}</p>}
+          {searchParams.get("supprime") && !erreur && <p className="text-sm text-emerald-700">Ton compte et tes données ont bien été supprimés.</p>}
 
           <button
             type="submit"

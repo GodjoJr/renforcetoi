@@ -7,9 +7,11 @@ import { getExercise } from "@/lib/exerciseLibrary";
 import ExerciseTypeBadge from "@/components/ExerciseTypeBadge";
 import { formatDateLong } from "@/lib/utils";
 import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
-import { ChevronLeft, Clock, Play, CalendarClock, Check } from "lucide-react";
+import { ChevronLeft, Clock, Play, CalendarClock, Check, Maximize2 } from "lucide-react";
 import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
 import PersonnaliserSeance from "@/components/PersonnaliserSeance";
+import dynamicGuidee from "next/dynamic";
+const SeanceGuidee = dynamicGuidee(() => import("@/components/SeanceGuidee"), { ssr: false });
 import { ChoixOeuf } from "@/components/Oeufs";
 import { ESPECES, baseAdoption, grainesGagnees } from "@/lib/compagnon";
 import Echauffement from "@/components/Echauffement";
@@ -65,6 +67,7 @@ export default function SeanceDetail({ id }: { id: string }) {
 
   const [etape, setEtape] = useState<"avant" | "en_cours" | "apres">(session?.feedbackAvant ? "en_cours" : "avant");
   const minuteur = useMinuteur();
+  const [guidee, setGuidee] = useState(false);
   // Séries cochées pendant la séance (aide au suivi, non enregistré).
   const [seriesFaites, setSeriesFaites] = useState<Set<string>>(() => new Set());
   const basculerSerie = (id: string, faite: boolean) =>
@@ -242,6 +245,28 @@ export default function SeanceDetail({ id }: { id: string }) {
         </section>
       ) : etape === "en_cours" ? (
         <section className="mt-6 space-y-4">
+          {!dejaFaite && (
+            <button
+              onClick={() => setGuidee(true)}
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-900 py-3.5 text-sm font-semibold text-white"
+            >
+              <Maximize2 size={16} /> Séance guidée plein écran
+            </button>
+          )}
+          {guidee && (
+            <SeanceGuidee
+              exercises={session.exercises}
+              onSerieFaite={(id) => basculerSerie(id, true)}
+              onFermer={(terminee) => {
+                setGuidee(false);
+                // Toutes les séries faites : on passe directement au ressenti de fin.
+                if (terminee) {
+                  setEtape("apres");
+                  window.scrollTo({ top: 0 });
+                }
+              }}
+            />
+          )}
           <Echauffement minutes={echauffementPour(programme?.dureeMaxMinutes ?? DUREE_MAX_DEFAUT)} minuteur={minuteur} />
           {session.ajustementJour && (
             <div

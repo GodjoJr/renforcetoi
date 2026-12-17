@@ -14,8 +14,11 @@ export async function GET() {
   let messages = 0;
   if (admin) {
     const client = await getSupabaseAdminClient();
-    const r = await client?.from("signalements").select("id", { count: "exact", head: true });
-    messages = r?.count ?? 0;
+    const [m, e] = await Promise.all([
+      client?.from("signalements").select("id", { count: "exact", head: true }),
+      client?.from("erreurs").select("id", { count: "exact", head: true }),
+    ]);
+    messages = (m?.count ?? 0) + (e?.count ?? 0);
   }
   return NextResponse.json({ connecte: true, bloque: estBloque(user), admin, messages });
 }

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useVoirPlus } from "@/components/VoirPlus";
 import AdminMessagerie from "@/components/AdminMessagerie";
+import AdminErreurs from "@/components/AdminErreurs";
 import { useMessagesAdmin } from "@/lib/etatAdmin";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
@@ -45,13 +46,14 @@ export default function AdminPage() {
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [max, setMax] = useState(0);
   const pageUtilisateurs = useVoirPlus(utilisateurs, 10);
-  const [onglet, setOnglet] = useState<"comptes" | "codes" | "messagerie">("comptes");
+  const [onglet, setOnglet] = useState<"comptes" | "codes" | "messagerie" | "erreurs">("comptes");
   const [nbMessages, setNbMessages] = useState(0);
   const [actualisation, setActualisation] = useState(0);
-  const majNombreMessages = useCallback((n: number) => {
-    setNbMessages(n);
-    useMessagesAdmin.getState().set(n);
-  }, []);
+  const [nbErreurs, setNbErreurs] = useState(0);
+  // Pastille de l'onglet Profil : messages + erreurs en attente.
+  useEffect(() => useMessagesAdmin.getState().set(nbMessages + nbErreurs), [nbMessages, nbErreurs]);
+  const majNombreMessages = useCallback((n: number) => setNbMessages(n), []);
+  const majNombreErreurs = useCallback((n: number) => setNbErreurs(n), []);
   const [confirmation, setConfirmation] = useState<{ u: Utilisateur; action: Action } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -122,7 +124,8 @@ export default function AdminPage() {
           [
             ["comptes", "Comptes"],
             ["codes", "Codes"],
-            ["messagerie", `Messagerie${nbMessages ? ` (${nbMessages})` : ""}`],
+            ["messagerie", `Messages${nbMessages ? ` (${nbMessages})` : ""}`],
+            ["erreurs", `Erreurs${nbErreurs ? ` (${nbErreurs})` : ""}`],
           ] as const
         ).map(([id, nom]) => (
           <button
@@ -212,6 +215,9 @@ export default function AdminPage() {
           key={actualisation}
           onNombre={majNombreMessages}
         />
+      </div>
+      <div className={onglet === "erreurs" ? "" : "hidden"}>
+        <AdminErreurs key={actualisation} onNombre={majNombreErreurs} />
       </div>
 
       {confirmation && (

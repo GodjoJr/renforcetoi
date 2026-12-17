@@ -133,7 +133,7 @@ export default function CompagnonPage() {
       >
         <ScenePixel compagnon={affiche} humeur={h} saut={saut} className="block w-full" />
         {phrase && (
-          <span key={phrase} className="apparait pointer-events-none absolute bottom-[62%] left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-white/95 px-2 py-0.5 font-mono text-[11px] text-neutral-800 shadow">
+          <span key={phrase} className="apparait pointer-events-none absolute bottom-[72%] left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-white/95 px-2 py-0.5 font-mono text-[11px] text-neutral-800 shadow">
             {phrase}
           </span>
         )}

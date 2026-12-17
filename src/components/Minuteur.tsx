@@ -34,7 +34,7 @@ function contexteAudio(): AudioContext | null {
     return null;
   }
 }
-function bip(frequence: number, duree = 0.15) {
+export function bip(frequence: number, duree = 0.15) {
   const ac = contexteAudio();
   if (!ac) return;
   const o = ac.createOscillator();
