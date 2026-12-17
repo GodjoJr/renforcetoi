@@ -16,7 +16,12 @@ export interface EtatCompagnon {
   equipes: Partial<Record<Emplacement, string>>;
   eclos?: boolean; // l'éclosion a été vue (sinon : animation à la première visite)
   changements?: number; // nombre de changements de compagnon (payants)
+  base?: number; // graines déjà « gagnées » avant l'adoption (non comptées : on démarre à 12)
 }
+
+/** Graines de départ à l'adoption : seulement celles de la séance qui a donné l'œuf. */
+export const GRAINES_DEPART = 12;
+export const baseAdoption = (gagnees: number) => Math.max(0, gagnees - GRAINES_DEPART);
 
 export const PRIX_CHANGEMENT = 150;
 

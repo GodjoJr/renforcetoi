@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChoixOeuf, Eclosion } from "@/components/Oeufs";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   grainesDepensees,
   grainesGagnees,
   objetsPossedes,
+  baseAdoption,
   PRIX_CHANGEMENT,
   humeur as calculerHumeur,
   type EtatCompagnon,
@@ -33,8 +34,11 @@ export default function CompagnonPage() {
   const [saut, setSaut] = useState(0);
   const [apercu, setApercu] = useState<Objet | null>(null);
 
-  const solde = grainesGagnees(stats) + extras.graines - grainesDepensees(c);
+  const solde = grainesGagnees(stats) - (c?.base ?? 0) + extras.graines - grainesDepensees(c);
   const [changement, setChangement] = useState(false);
+  useEffect(() => {
+    if (c && c.base === undefined && (c.possedes.length === 0 && !c.changements)) maj({ base: baseAdoption(grainesGagnees(stats)) });
+  }, [c, stats]); // eslint-disable-line react-hooks/exhaustive-deps
   const h = calculerHumeur(programs, todayISO());
   const maj = (patch: Partial<EtatCompagnon>) => c && updateProfile({ compagnon: { ...c, ...patch } });
 
@@ -53,7 +57,11 @@ export default function CompagnonPage() {
         {stats.total === 0 && !c ? (
           <p className="rounded-2xl bg-white p-4 text-sm text-neutral-500 shadow-sm">🥚 Termine ta première séance pour recevoir un œuf !</p>
         ) : !c ? (
-          <ChoixOeuf onChoisir={(espece) => updateProfile({ compagnon: { espece, nom: ESPECES[espece].nom, possedes: [], equipes: {}, eclos: false } })} />
+          <ChoixOeuf
+            onChoisir={(espece) =>
+              updateProfile({ compagnon: { espece, nom: ESPECES[espece].nom, possedes: [], equipes: {}, eclos: false, base: baseAdoption(grainesGagnees(stats)) } })
+            }
+          />
         ) : (
           <>
             <Eclosion espece={c.espece} onFini={finEclosion} />

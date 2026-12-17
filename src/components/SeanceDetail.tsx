@@ -11,7 +11,7 @@ import { ChevronLeft, Clock, Play, CalendarClock, Check } from "lucide-react";
 import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
 import PersonnaliserSeance from "@/components/PersonnaliserSeance";
 import { ChoixOeuf } from "@/components/Oeufs";
-import { ESPECES, grainesGagnees } from "@/lib/compagnon";
+import { ESPECES, baseAdoption, grainesGagnees } from "@/lib/compagnon";
 import Echauffement from "@/components/Echauffement";
 import { echauffementPour, DUREE_MAX_DEFAUT } from "@/lib/programGenerator";
 import clsx from "clsx";
@@ -79,6 +79,7 @@ export default function SeanceDetail({ id }: { id: string }) {
   const [nouvelleDate, setNouvelleDate] = useState(session?.date ?? "");
   const [afficherDeplacement, setAfficherDeplacement] = useState(false);
   const [bravo, setBravo] = useState<{ xp: number; niveau: string; messages: Celebration[]; graines: number; oeuf: boolean } | null>(null);
+  const [grainesTotales, setGrainesTotales] = useState(0);
   const [oeufChoisi, setOeufChoisi] = useState(false);
 
   if (bravo) {
@@ -101,7 +102,9 @@ export default function SeanceDetail({ id }: { id: string }) {
             ) : (
               <ChoixOeuf
                 onChoisir={(espece) => {
-                  useStore.getState().updateProfile({ compagnon: { espece, nom: ESPECES[espece].nom, possedes: [], equipes: {}, eclos: false } });
+                  useStore.getState().updateProfile({
+                    compagnon: { espece, nom: ESPECES[espece].nom, possedes: [], equipes: {}, eclos: false, base: baseAdoption(grainesTotales) },
+                  });
                   setOeufChoisi(true);
                 }}
               />
@@ -149,6 +152,7 @@ export default function SeanceDetail({ id }: { id: string }) {
     completeSession(session!.id, apres);
     const apresStats = computeStats(useStore.getState().programs, extras);
     feedbackValidation();
+    setGrainesTotales(grainesGagnees(apresStats));
     setBravo({
       graines: grainesGagnees(apresStats) - grainesGagnees(avant),
       // Première séance (ou compagnon pas encore choisi) : choix d'un œuf.
