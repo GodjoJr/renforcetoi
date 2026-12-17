@@ -56,9 +56,15 @@ export async function dessinerBilan(b: Bilan): Promise<Blob> {
   return new Promise((res) => c.toBlob((blob) => res(blob!), "image/png"));
 }
 
-/** Partage via la feuille de partage iOS si possible, sinon téléchargement. */
-export async function partagerImage(blob: Blob, nom: string): Promise<void> {
-  const file = new File([blob], nom, { type: "image/png" });
+/**
+ * Enregistre l'image dans la galerie.
+ * iPhone / Android : ouvre la feuille de partage avec l'image seule (sans
+ * texte ni titre, sinon iOS ne propose pas « Enregistrer l'image »), d'où
+ * l'option enregistre directement dans Photos / la galerie.
+ * Ordinateur ou navigateur sans partage : téléchargement du fichier.
+ */
+export async function enregistrerImage(blob: Blob, nom: string): Promise<void> {
+  const file = new File([blob], nom, { type: blob.type || "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

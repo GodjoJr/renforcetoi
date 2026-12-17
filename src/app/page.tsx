@@ -7,7 +7,7 @@ import SessionCard from "@/components/SessionCard";
 import { Flame, Target, Plus, Snowflake } from "lucide-react";
 import { getAvatar } from "@/lib/avatars";
 import { useMemo } from "react";
-import { computeStats, defisSemaine, titreNiveau } from "@/lib/gamification";
+import { computeStats, defisSemaine, titreNiveau, JALONS } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import DefisSemaine from "@/components/DefisSemaine";
 import BandeauRetard from "@/components/BandeauRetard";
@@ -19,6 +19,7 @@ export default function AccueilPage() {
   const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
   const defis = useMemo(() => defisSemaine(stats), [stats]);
   const { niveau } = stats;
+  const prochainJalon = JALONS.find((j) => !stats.jalons.includes(j.id));
 
   const totalSeances = programmeActif?.sessions.length ?? 0;
   const seancesFaites = programmeActif?.sessions.filter((s) => s.status === "faite").length ?? 0;
@@ -79,6 +80,11 @@ export default function AccueilPage() {
         <p className="mt-1 text-[11px] text-neutral-400">
           {niveau.xpSuivant ? `Encore ${niveau.xpSuivant - stats.xp} XP avant le niveau ${niveau.niveau + 1}` : "Niveau maximum atteint !"}
         </p>
+        {prochainJalon && (
+          <p className="mt-1 text-[11px] text-neutral-500">
+            Prochain jalon : {prochainJalon.emoji} {prochainJalon.titre} <span className="font-semibold text-violet-600">+{prochainJalon.xp} XP</span>
+          </p>
+        )}
       </section>
 
       {!programmeActif ? (

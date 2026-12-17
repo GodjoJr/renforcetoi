@@ -34,29 +34,29 @@ const isMissed = (s: Session, today: string) => s.status === "manquee" || (isPen
 const onPlannedDay = (s: Session) => !s.dateInitiale && (!s.dateRealisation || s.dateRealisation === s.date);
 
 // ---------- XP & niveaux ----------
-export const XP = { seance: 100, feedbackAvant: 20, commentaire: 15, jourPrevu: 25, semaineComplete: 50 };
+// Progression volontairement rapide : un niveau tous les 500 XP, une séance
+// faite rapporte 300 XP, +100 XP à chaque série de 3 séances d'affilée, et
+// des jalons rapportent des bonus (voir JALONS).
+export const XP = { seance: 300, serie: 100, serieTous: 3 };
+export const XP_PAR_NIVEAU = 500;
 
 export function sessionXp(s: Session): number {
-  if (!isDone(s)) return 0;
-  let xp = XP.seance;
-  if (s.feedbackAvant) xp += XP.feedbackAvant;
-  if (s.feedbackApres?.commentaire?.trim()) xp += XP.commentaire;
-  if (onPlannedDay(s)) xp += XP.jourPrevu;
-  return xp;
+  return isDone(s) ? XP.seance : 0;
 }
 
-// Titres : [femme, homme, non renseigné (formulation neutre)]
-const NIVEAUX: [number, [string, string, string]][] = [
-  [0, ["Débutante motivée", "Débutant motivé", "Motivation au top"]],
-  [300, ["Apprentie coureuse", "Apprenti coureur", "En plein apprentissage"]],
-  [700, ["Coureuse régulière", "Coureur régulier", "Régularité en marche"]],
-  [1200, ["Coureuse assidue", "Coureur assidu", "Assiduité exemplaire"]],
-  [1900, ["Athlète en progrès", "Athlète en progrès", "Athlète en progrès"]],
-  [2800, ["Machine à renfo", "Machine à renfo", "Machine à renfo"]],
-  [3900, ["Guerrière du bitume", "Guerrier du bitume", "Force du bitume"]],
-  [5200, ["Championne d'endurance", "Champion d'endurance", "Pro de l'endurance"]],
-  [6800, ["Légende du club", "Légende du club", "Légende du club"]],
-  [8700, ["Inarrêtable", "Inarrêtable", "Inarrêtable"]],
+// Titres par paliers de niveaux : [niveau minimum, [femme, homme, neutre]]
+const TITRES: [number, [string, string, string]][] = [
+  [1, ["Débutante motivée", "Débutant motivé", "Motivation au top"]],
+  [3, ["Apprentie coureuse", "Apprenti coureur", "En plein apprentissage"]],
+  [5, ["Coureuse régulière", "Coureur régulier", "Régularité en marche"]],
+  [7, ["Coureuse assidue", "Coureur assidu", "Assiduité exemplaire"]],
+  [9, ["Athlète en progrès", "Athlète en progrès", "Athlète en progrès"]],
+  [12, ["Machine à renfo", "Machine à renfo", "Machine à renfo"]],
+  [15, ["Guerrière du bitume", "Guerrier du bitume", "Force du bitume"]],
+  [18, ["Championne d'endurance", "Champion d'endurance", "Pro de l'endurance"]],
+  [22, ["Légende du club", "Légende du club", "Légende du club"]],
+  [26, ["Inarrêtable", "Inarrêtable", "Inarrêtable"]],
+  [30, ["Icône du renfo", "Icône du renfo", "Icône du renfo"]],
 ];
 
 /** Choisit la forme accordée d'un texte selon le genre du profil. */
@@ -65,17 +65,42 @@ export function accord(genre: Genre | undefined, femme: string, homme: string, n
 }
 
 export function titreNiveau(niveau: number, genre: Genre | undefined): string {
-  const [f, h, n] = NIVEAUX[Math.min(Math.max(niveau, 1), NIVEAUX.length) - 1][1];
+  const [f, h, n] = [...TITRES].reverse().find(([min]) => niveau >= min)![1];
   return accord(genre, f, h, n);
 }
 
+/** Niveau illimité : un niveau tous les XP_PAR_NIVEAU points. */
 export function niveauPour(xp: number) {
-  let i = 0;
-  while (i + 1 < NIVEAUX.length && xp >= NIVEAUX[i + 1][0]) i++;
-  const min = NIVEAUX[i][0];
-  const suivant = NIVEAUX[i + 1]?.[0] ?? null;
-  return { niveau: i + 1, xpNiveau: min, xpSuivant: suivant, progression: suivant ? (xp - min) / (suivant - min) : 1 };
+  const niveau = Math.floor(Math.max(0, xp) / XP_PAR_NIVEAU) + 1;
+  const min = (niveau - 1) * XP_PAR_NIVEAU;
+  const suivant = niveau * XP_PAR_NIVEAU;
+  return { niveau, xpNiveau: min, xpSuivant: suivant as number | null, progression: (xp - min) / XP_PAR_NIVEAU };
 }
+
+// ---------- Jalons (bonus d'XP ponctuels) ----------
+export interface Jalon {
+  id: string;
+  emoji: string;
+  titre: string;
+  xp: number;
+  atteint: (s: Omit<GamiStats, "xp" | "niveau" | "jalons">) => boolean;
+}
+
+export const JALONS: Jalon[] = [
+  { id: "seances_1", emoji: "🥇", titre: "Première séance", xp: 200, atteint: (s) => s.total >= 1 },
+  { id: "seances_5", emoji: "🔥", titre: "5 séances", xp: 250, atteint: (s) => s.total >= 5 },
+  { id: "seances_10", emoji: "💪", titre: "10 séances", xp: 400, atteint: (s) => s.total >= 10 },
+  { id: "seances_20", emoji: "🏆", titre: "20 séances", xp: 600, atteint: (s) => s.total >= 20 },
+  { id: "seances_30", emoji: "⭐", titre: "30 séances", xp: 800, atteint: (s) => s.total >= 30 },
+  { id: "seances_50", emoji: "🌟", titre: "50 séances", xp: 1000, atteint: (s) => s.total >= 50 },
+  { id: "seances_100", emoji: "👑", titre: "100 séances", xp: 2000, atteint: (s) => s.total >= 100 },
+  { id: "semaine_1", emoji: "📅", titre: "Première semaine complète", xp: 200, atteint: (s) => s.semainesCompletes >= 1 },
+  { id: "semaines_4", emoji: "🗓️", titre: "4 semaines complètes", xp: 400, atteint: (s) => s.semainesCompletes >= 4 },
+  { id: "semaines_8", emoji: "📆", titre: "8 semaines complètes", xp: 600, atteint: (s) => s.semainesCompletes >= 8 },
+  { id: "serie_6", emoji: "⚡", titre: "Série de 6 séances", xp: 300, atteint: (s) => s.streakRecord >= 6 },
+  { id: "serie_12", emoji: "🚀", titre: "Série de 12 séances", xp: 600, atteint: (s) => s.streakRecord >= 12 },
+  { id: "programme", emoji: "🏁", titre: "Programme terminé", xp: 1000, atteint: (s) => s.programmeTermine },
+];
 
 // ---------- Statistiques globales ----------
 export const FREEZE_TOUTES_LES = 5; // un jeton de gel toutes les 5 séances
@@ -104,6 +129,8 @@ export interface GamiStats {
   programmeTermine: boolean;
   semaines: Map<string, SemaineStat>;
   avatarsOfferts: Set<string>; // débloqués par code secret
+  bonusSerie: number; // XP gagnés grâce aux séries de 3
+  jalons: string[]; // identifiants des jalons atteints
 }
 
 function allSessions(programs: Program[]): Session[] {
@@ -115,11 +142,12 @@ export function computeStats(programs: Program[], extras?: ExtrasCodes, today = 
   const sessions = allSessions(programs).slice().sort((a, b) => a.date.localeCompare(b.date));
 
   // Série : séances faites d'affilée ; une séance manquée consomme un jeton de gel s'il y en a un.
-  let streak = 0, streakRecord = 0, freezes = 0, freezesGagnes = 0, freezesUtilises = 0, total = 0;
+  let streak = 0, streakRecord = 0, freezes = 0, freezesGagnes = 0, freezesUtilises = 0, total = 0, bonusSerie = 0;
   for (const s of sessions) {
     if (isDone(s)) {
       total++;
       streak++;
+      if (streak % XP.serieTous === 0) bonusSerie += XP.serie;
       streakRecord = Math.max(streakRecord, streak);
       if (total % FREEZE_TOUTES_LES === 0 && freezes < FREEZE_MAX) {
         freezes++;
@@ -157,12 +185,8 @@ export function computeStats(programs: Program[], extras?: ExtrasCodes, today = 
     (p) => p.statut === "termine" || (p.sessions.some(isDone) && p.sessions.every((s) => isDone(s) || isMissed(s, today)))
   );
 
-  const xp = sessions.reduce((acc, s) => acc + sessionXp(s), 0) + semainesCompletes * XP.semaineComplete + (extras?.bonusXp ?? 0);
-
-  return {
+  const base = {
     total,
-    xp,
-    niveau: niveauPour(xp),
     streak,
     streakRecord,
     freezes,
@@ -173,8 +197,13 @@ export function computeStats(programs: Program[], extras?: ExtrasCodes, today = 
     semainesCompletesConsecutivesMax: consecMax,
     programmeTermine,
     semaines,
-    avatarsOfferts: extras?.avatars ?? new Set(),
+    avatarsOfferts: extras?.avatars ?? new Set<string>(),
+    bonusSerie,
   };
+  const jalons = JALONS.filter((j) => j.atteint(base));
+  const xp =
+    sessions.reduce((acc, s) => acc + sessionXp(s), 0) + bonusSerie + jalons.reduce((a, j) => a + j.xp, 0) + (extras?.bonusXp ?? 0);
+  return { ...base, xp, niveau: niveauPour(xp), jalons: jalons.map((j) => j.id) };
 }
 
 // ---------- Défis hebdomadaires ----------
@@ -229,19 +258,21 @@ interface Deblocage {
   test: (s: GamiStats) => boolean;
 }
 
+// Tous les avatars s'obtiennent en moins de 3 mois avec 2 séances par semaine
+// (~24 séances), classés du plus rapide au plus long à obtenir.
 export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = {
-  lion: { label: "10 séances complétées", test: (s) => s.total >= 10 },
-  singe: { label: "Série de 5 séances", test: (s) => s.streakRecord >= 5 },
-  pingouin: { label: "Gagner un jeton de gel", test: (s) => s.freezesGagnes >= 1 },
-  grenouille: { label: "4 séances dans une semaine", test: (s) => s.meilleureSemaine >= 4 },
-  tortue: { label: "2 semaines complètes d'affilée", test: (s) => s.semainesCompletesConsecutivesMax >= 2 },
+  lion: { label: "3 séances complétées", test: (s) => s.total >= 3 },
+  singe: { label: "Série de 3 séances", test: (s) => s.streakRecord >= 3 },
   pieuvre: { label: "Atteindre le niveau 3", test: (s) => s.niveau.niveau >= 3 },
-  hibou: { label: "Série de 12 séances", test: (s) => s.streakRecord >= 12 },
-  tigre: { label: "25 séances complétées", test: (s) => s.total >= 25 },
-  licorne: { label: "Terminer un programme", test: (s) => s.programmeTermine },
-  loup: { label: "Atteindre le niveau 5", test: (s) => s.niveau.niveau >= 5 },
-  ours: { label: "50 séances complétées", test: (s) => s.total >= 50 },
-  dauphin: { label: "Atteindre le niveau 8", test: (s) => s.niveau.niveau >= 8 },
+  grenouille: { label: "1 semaine complète", test: (s) => s.semainesCompletes >= 1 },
+  pingouin: { label: "Gagner un jeton de gel", test: (s) => s.freezesGagnes >= 1 },
+  tortue: { label: "2 semaines complètes d'affilée", test: (s) => s.semainesCompletesConsecutivesMax >= 2 },
+  hibou: { label: "Série de 6 séances", test: (s) => s.streakRecord >= 6 },
+  loup: { label: "Atteindre le niveau 8", test: (s) => s.niveau.niveau >= 8 },
+  tigre: { label: "12 séances complétées", test: (s) => s.total >= 12 },
+  ours: { label: "4 semaines complètes", test: (s) => s.semainesCompletes >= 4 },
+  dauphin: { label: "Atteindre le niveau 12", test: (s) => s.niveau.niveau >= 12 },
+  licorne: { label: "20 séances complétées", test: (s) => s.total >= 20 },
 };
 
 export function avatarDebloque(id: string, stats: GamiStats): boolean {
@@ -265,6 +296,10 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
   const out: Celebration[] = [];
   if (apres.niveau.niveau > avant.niveau.niveau)
     out.push({ emoji: "⬆️", texte: `Niveau ${apres.niveau.niveau} atteint : ${titreNiveau(apres.niveau.niveau, genre)} !` });
+  if (apres.bonusSerie > avant.bonusSerie)
+    out.push({ emoji: "🔥", texte: `${XP.serieTous} séances d'affilée : +${apres.bonusSerie - avant.bonusSerie} XP bonus` });
+  for (const j of JALONS)
+    if (apres.jalons.includes(j.id) && !avant.jalons.includes(j.id)) out.push({ emoji: j.emoji, texte: `Jalon « ${j.titre} » : +${j.xp} XP` });
   const defisAvant = new Set(defisSemaine(avant, today).filter((d) => d.reussi).map((d) => d.id));
   for (const d of defisSemaine(apres, today))
     if (d.reussi && !defisAvant.has(d.id)) out.push({ emoji: d.emoji, texte: `Défi réussi : ${d.titre}` });

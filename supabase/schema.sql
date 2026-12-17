@@ -164,3 +164,8 @@ create policy "donnees: modification de sa ligne" on donnees_utilisateur
 grant select, insert, update on public.donnees_utilisateur to authenticated;
 grant select, insert, update, delete on public.donnees_utilisateur to service_role;
 grant select, insert, update, delete on public.codes_utilises to service_role;
+
+-- Limite la taille des données synchronisées par compte (~5 Mo) pour éviter
+-- qu'un compte remplisse la base.
+alter table donnees_utilisateur drop constraint if exists donnees_taille_max;
+alter table donnees_utilisateur add constraint donnees_taille_max check (pg_column_size(donnees) < 5000000);

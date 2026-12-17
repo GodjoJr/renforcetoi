@@ -96,3 +96,19 @@ input, select, textarea {
 .dark .text-violet-700 { color: #c4b5fd; }
 .dark .text-violet-800 { color: #ddd6fe; }
 .dark .text-violet-900 { color: #ede9fe; }
+
+/* Champs date : sur iPhone, leur largeur minimale native les fait déborder
+   sur les petits écrans. On les force à suivre la largeur de leur colonne. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+  background-color: inherit;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}

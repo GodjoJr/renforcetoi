@@ -4,8 +4,8 @@ import { Program } from "@/types";
 import { GamiStats, todayISO, weekStart, addDays, sessionXp, titreNiveau, accord } from "@/lib/gamification";
 import { Genre } from "@/types";
 import { labelObjectif } from "@/lib/programGenerator";
-import { Bilan, dessinerBilan, partagerImage } from "@/lib/bilan";
-import { Share2, Trophy } from "lucide-react";
+import { Bilan, dessinerBilan, enregistrerImage } from "@/lib/bilan";
+import { ImageDown, Trophy } from "lucide-react";
 
 export function Records({ stats }: { stats: GamiStats }) {
   const records = [
@@ -104,14 +104,17 @@ export function BilanPartageable({ programs, programme, stats, genre }: { progra
       </div>
       {image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image.url} alt="Aperçu du bilan" className="mx-auto w-1/2 rounded-xl shadow" />
+        <img src={image.url} alt="Aperçu du bilan" className="mx-auto w-2/3 rounded-xl shadow" style={{ WebkitTouchCallout: "default" }} />
       )}
       <button
-        onClick={() => image && partagerImage(image.blob, `renforcetoi-bilan-${type}.png`)}
+        onClick={() => image && enregistrerImage(image.blob, `renforcetoi-bilan-${type}.png`)}
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 py-3 text-sm font-semibold text-white"
       >
-        <Share2 size={16} /> Partager ou enregistrer
+        <ImageDown size={16} /> Enregistrer dans la galerie
       </button>
+      <p className="mt-2 text-center text-[11px] text-neutral-400">
+        Sur iPhone, choisis « Enregistrer l&apos;image » dans le menu qui s&apos;ouvre. Tu peux aussi faire un appui long sur l&apos;aperçu.
+      </p>
     </section>
   );
 }

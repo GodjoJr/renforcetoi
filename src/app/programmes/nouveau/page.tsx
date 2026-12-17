@@ -82,14 +82,14 @@ export default function NouveauProgrammePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-medium">Date de début</label>
-            <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="w-full rounded-xl border border-neutral-200 p-2.5 text-sm" />
+            <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-sm" />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-medium">Date de compétition</label>
-            <input type="date" value={dateCompetition} onChange={(e) => setDateCompetition(e.target.value)} className="w-full rounded-xl border border-neutral-200 p-2.5 text-sm" />
+            <input type="date" value={dateCompetition} onChange={(e) => setDateCompetition(e.target.value)} className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-sm" />
           </div>
         </div>
 
