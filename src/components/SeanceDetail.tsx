@@ -345,7 +345,8 @@ export default function SeanceDetail({ id }: { id: string }) {
             </div>
           </div>
           <textarea
-            placeholder="Un commentaire sur la séance ? (facultatif)"
+            placeholder="Un commentaire sur la séance ? Tes amis le verront dans le Club (facultatif)"
+            maxLength={280}
             value={apres.commentaire ?? ""}
             onChange={(e) => setApres({ ...apres, commentaire: e.target.value })}
             className="mb-4 w-full rounded-xl border border-neutral-200 p-2.5 text-sm"

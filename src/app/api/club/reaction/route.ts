@@ -18,7 +18,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
   const evenement = body.evenement ?? "";
-  if (!/^[\w-]+:[snmd]:[\w-]+$/.test(evenement) || evenement.length > 120) return NextResponse.json({ error: "Événement invalide." }, { status: 400 });
+  if (!/^[\w-]+:[snmdjr]:[\w-]+$/.test(evenement) || evenement.length > 120) return NextResponse.json({ error: "Événement invalide." }, { status: 400 });
+  if (evenement.startsWith(`${user.id}:`)) return NextResponse.json({ error: "Pas de réaction à ses propres événements." }, { status: 400 });
   if (body.emoji === null) {
     await admin.from("reactions").delete().eq("evenement", evenement).eq("user_id", user.id);
     return NextResponse.json({ ok: true });

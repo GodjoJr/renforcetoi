@@ -5,10 +5,10 @@ import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { programme, faireSeancesPassees } from "./helpers";
 
 describe("gamification", () => {
-  it("courbe de niveaux : 200 XP pour le niveau 2, puis +50 par niveau, plafonnée à 600", () => {
+  it("courbe de niveaux : 400 XP pour le niveau 2, puis +100 par niveau, plafonnée à 1200", () => {
     expect(niveauPour(0).niveau).toBe(1);
-    expect(niveauPour(450).niveau).toBe(3); // 200 + 250
-    expect(niveauPour(449).niveau).toBe(2);
+    expect(niveauPour(900).niveau).toBe(3); // 400 + 500
+    expect(niveauPour(899).niveau).toBe(2);
   });
 
   it("+100 XP par série de 3", () => {
@@ -47,19 +47,23 @@ describe("gamification", () => {
 });
 
 describe("progression rapide", () => {
-  it("niveaux rapides au début", async () => {
-    const { niveauPour } = await import("@/lib/gamification");
-    expect(niveauPour(199).niveau).toBe(1);
-    expect(niveauPour(200).niveau).toBe(2);
-    expect(niveauPour(1000).niveau).toBeGreaterThanOrEqual(4); // ~3 séances
+  it("la première séance ne fait pas sauter plusieurs niveaux", () => {
+    const p = programme();
+    p.sessions[0] = { ...p.sessions[0], status: "faite", date: p.sessions[0].date };
+    expect(computeStats([p]).niveau.niveau).toBeLessThanOrEqual(3);
   });
 
-  it("tous les titres sont obtenus en 8 semaines à 2 séances par semaine", async () => {
+  it("tout est débloqué en 8 semaines à 3 séances par semaine (hors badges)", async () => {
     const { titresDe, TITRES_POSSIBLES } = await import("@/lib/titres");
-    const p = faireSeancesPassees(programme({ semainesPassees: 8, seances: 2 }));
+    const { JALONS, avatarDebloque } = await import("@/lib/gamification");
+    const p = faireSeancesPassees(programme({ semainesPassees: 8, seances: 3 }));
     p.sessions = p.sessions.map((s) => (s.status === "faite" ? { ...s, feedbackAvant: { sommeil: 4, motivation: 4, fatigue: 2, courbatures: 2 } } : s));
     const s = computeStats([p]);
     // le titre médaille dépend du calendrier (mois) : tous les autres doivent être obtenus
-    expect(titresDe(s, "femme").length).toBeGreaterThanOrEqual(TITRES_POSSIBLES.length - 2);
+    expect(titresDe(s, "femme").length).toBeGreaterThanOrEqual(TITRES_POSSIBLES.length - 1);
+    expect(s.total).toBeGreaterThanOrEqual(23);
+    expect(AVATAR_OPTIONS.filter((a) => !a.exclusif).every((a) => avatarDebloque(a.id, s))).toBe(true);
+    expect(CADRES.every((c) => cadreDebloque(c, s))).toBe(true);
+    expect(JALONS.filter((j) => j.id !== "programme").every((j) => s.jalons.includes(j.id))).toBe(true);
   });
 });

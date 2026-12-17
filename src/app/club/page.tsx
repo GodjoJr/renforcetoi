@@ -41,6 +41,7 @@ export default function ClubPage() {
   const masquer = useStore((s) => !!s.profile.masquerPersonnages);
   const [codeAmi, setCodeAmi] = useState("");
   const [messageAmi, setMessageAmi] = useState("");
+  const [picker, setPicker] = useState<string | null>(null);
 
   const charger = useCallback(async () => {
     try {
@@ -139,49 +140,146 @@ export default function ClubPage() {
         .filter((r) => r.ids.length > 0),
     }));
 
+  // Fil regroupé par jour.
+  const jourDe = (quand: string) => {
+    const d = quand.slice(0, 10);
+    const t = new Date().toISOString().slice(0, 10);
+    const hier = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    if (d === t) return "Aujourd'hui";
+    if (d === hier) return "Hier";
+    return new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  };
+  const groupes: { jour: string; items: typeof evenements }[] = [];
+  for (const e of evenements) {
+    const j = jourDe(e.quand);
+    if (groupes.at(-1)?.jour === j) groupes.at(-1)!.items.push(e);
+    else groupes.push({ jour: j, items: [e] });
+  }
+
   return (
     <div className="mx-auto max-w-md px-4 pb-28 pt-6">
       <h1 className="text-2xl font-bold">Club</h1>
-      <p className="mb-4 text-sm text-neutral-500">Ce que font les membres, et de quoi les encourager.</p>
       {horsLigne && (
-        <p className="mb-4 flex items-center gap-2 rounded-xl bg-neutral-100 p-3 text-xs text-neutral-600">
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-neutral-100 p-3 text-xs text-neutral-600">
           <WifiOff size={14} /> Hors ligne : dernier état connu du club.
         </p>
       )}
 
-      {/* Membres */}
-      <section className="-mx-4 mb-6 overflow-x-auto px-4">
-        <div className="flex gap-3">
+      {/* 1. Membres : rangée compacte */}
+      <section className="-mx-4 mt-4 overflow-x-auto px-4 pb-1">
+        <div className="flex gap-4">
           {membres.map((m) => (
-            <div key={m.id} className="relative flex w-24 shrink-0 flex-col items-center rounded-2xl bg-white p-3 text-center shadow-sm">
+            <div key={m.id} className="relative flex w-16 shrink-0 flex-col items-center text-center">
               {!m.fictif && m.id !== club.moi && (
-                <button onClick={() => retirerAmi(m)} aria-label={`Retirer ${m.prenom}`} className="absolute right-1 top-1 text-neutral-300">
+                <button onClick={() => retirerAmi(m)} aria-label={`Retirer ${m.prenom}`} className="absolute -right-1 -top-1 z-10 rounded-full bg-white text-neutral-300 shadow-sm">
                   <X size={13} />
                 </button>
               )}
               <Avatar avatarId={m.avatarId} cadreId={m.cadreId} taille="sm" />
-              <span className="mt-2 text-sm font-semibold">{m.prenom}{m.id === club.moi && " (toi)"}</span>
-              <span className="text-[11px] text-neutral-500">Niveau {m.niveau}</span>
-              {m.titre && <span className="mt-1 text-[10px] font-medium leading-tight text-amber-700">{m.titre}</span>}
-              {m.fictif && <span className="mt-1 rounded-full bg-neutral-100 px-1.5 text-[9px] text-neutral-400">personnage</span>}
+              <span className="mt-1.5 w-full truncate text-xs font-semibold">{m.id === club.moi ? "Toi" : m.prenom}</span>
+              <span className="text-[10px] text-neutral-400">Niv. {m.niveau}</span>
+              {m.titre && <span className="mt-0.5 line-clamp-2 text-[9px] font-medium leading-tight text-amber-700">{m.titre}</span>}
             </div>
           ))}
         </div>
       </section>
 
-      {/* Amis */}
-      <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+      {/* 2. Fil d'activité, par jour */}
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Activité</h2>
+        {groupes.length === 0 && (
+          <p className="rounded-xl bg-white p-4 text-sm text-neutral-400 shadow-sm">Pas encore d&apos;activité : ajoute un ami ou fais ta prochaine séance !</p>
+        )}
+        {groupes.map((g) => (
+          <div key={g.jour} className="mb-4">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400 first-letter:uppercase">{g.jour}</p>
+            <div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white shadow-sm">
+              {g.items.map((e) => {
+                const m = membre(e.membreId)!;
+                const moi = m.id === club.moi;
+                const ouvert = picker === e.id;
+                return (
+                  <div key={e.id} className="p-3">
+                    <div className="flex items-start gap-3">
+                      <Avatar avatarId={m.avatarId} cadreId={m.cadreId} taille="xs" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-snug">
+                          <span className="font-semibold">{moi ? "Tu" : m.prenom}</span>{" "}
+                          {moi ? e.texte.replace(/^a /, "as ").replace(/^est /, "es ") : e.texte} {e.emoji}
+                        </p>
+                        {e.commentaire && (
+                          <p className="mt-1.5 whitespace-pre-line break-words rounded-xl rounded-tl-sm bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
+                            {e.commentaire}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {e.reactions.map((r) => (
+                            <span
+                              key={r.emoji}
+                              title={r.qui.join(", ")}
+                              className={clsx("rounded-full px-2 py-0.5 text-xs", r.moi ? "bg-orange-100 ring-1 ring-orange-300" : "bg-neutral-100")}
+                            >
+                              {r.emoji} {r.qui.length}
+                            </span>
+                          ))}
+                          <span className="text-[11px] text-neutral-400">{depuis(e.quand)}</span>
+                          {!horsLigne && !moi && (
+                            <button
+                              onClick={() => setPicker(ouvert ? null : e.id)}
+                              className="ml-auto rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500"
+                              aria-label="Réagir"
+                            >
+                              {ouvert ? "✕" : "＋😊"}
+                            </button>
+                          )}
+                        </div>
+                        {ouvert && (
+                          <div className="mt-2 flex gap-1">
+                            {REACTIONS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                onClick={() => {
+                                  reagir(e, emoji);
+                                  setPicker(null);
+                                }}
+                                aria-label={`Réagir ${emoji}`}
+                                className={clsx(
+                                  "rounded-full px-2 py-1 text-lg transition-transform active:scale-125",
+                                  e.reactions.find((r) => r.moi)?.emoji === emoji ? "bg-orange-100" : "bg-neutral-50"
+                                )}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* 3. Amis : code + ajout, réunis */}
+      <section className="mt-2 rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
-          <UserPlus size={16} /> Ajouter un ami
+          <UserPlus size={16} /> Amis
         </h2>
-        <p className="mt-1 text-xs text-neutral-500">
-          Entre le code ami d&apos;un proche inscrit : vous verrez l&apos;activité l&apos;un de l&apos;autre. Ton code est juste en dessous.
-        </p>
-        <form onSubmit={ajouterAmi} className="mt-3 flex gap-2">
+        <p className="mt-1 text-xs text-neutral-500">Partage ton code ou entre celui d&apos;un proche pour suivre vos séances.</p>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="flex-1 rounded-lg bg-neutral-50 px-3 py-2 text-center font-mono text-sm font-bold tracking-wider">{club.parrainage.code}</span>
+          <button onClick={partager} className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white">
+            {"share" in navigator ? <Share2 size={15} /> : <Copy size={15} />} {copie ? "Copié" : "Partager"}
+          </button>
+        </div>
+        <form onSubmit={ajouterAmi} className="mt-2 flex gap-2">
           <input
             value={codeAmi}
             onChange={(e) => setCodeAmi(e.target.value.toUpperCase())}
-            placeholder="AMI-XXXXXX"
+            placeholder="Code d'un ami : AMI-XXXXXX"
             autoCapitalize="characters"
             className="min-w-0 flex-1 rounded-lg border border-neutral-200 px-3 py-2 font-mono text-sm uppercase"
           />
@@ -190,89 +288,33 @@ export default function ClubPage() {
           </button>
         </form>
         {messageAmi && <p className="mt-2 text-xs text-neutral-600">{messageAmi}</p>}
-      </section>
-
-      {/* Parrainage */}
-      <section className="mb-6 rounded-2xl bg-gradient-to-br from-sky-50 to-violet-50 p-4 shadow-sm">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
-          <Gift size={16} /> Ton code ami et parrainage
-        </h2>
-        <p className="mt-1 text-xs text-neutral-500">
-          Un proche déjà inscrit l&apos;ajoute dans « Ajouter un ami ». Un proche pas encore inscrit s&apos;inscrit avec ce code et fait {club.parrainage.objectif} séances : vous débloquez tous les deux l&apos;avatar exclusif 🦒.
-        </p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="flex-1 rounded-lg bg-white px-3 py-2 text-center font-mono text-sm font-bold tracking-wider">{club.parrainage.code}</span>
-          <button onClick={partager} className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white">
-            {"share" in navigator ? <Share2 size={15} /> : <Copy size={15} />} {copie ? "Copié" : "Partager"}
-          </button>
+        <div className="mt-3 flex items-start gap-2 rounded-xl bg-gradient-to-br from-sky-50 to-violet-50 p-3">
+          <Gift size={16} className="mt-0.5 shrink-0 text-violet-500" />
+          <div className="text-xs text-neutral-600">
+            <p>
+              <span className="font-semibold">Parrainage :</span> un proche qui s&apos;inscrit avec ton code et fait {club.parrainage.objectif} séances vous débloque l&apos;avatar 🦒.
+            </p>
+            {club.parrainage.filleuls.map((f) => (
+              <p key={f.prenom} className="mt-1">
+                {f.prenom} : {f.seances}/{club.parrainage.objectif} séances {f.seances >= club.parrainage.objectif && "✓"}
+              </p>
+            ))}
+            {club.parrainage.recompense && <p className="mt-1 font-semibold text-emerald-700">🦒 Avatar débloqué !</p>}
+          </div>
         </div>
-        {club.parrainage.filleuls.map((f) => (
-          <p key={f.prenom} className="mt-2 text-xs text-neutral-600">
-            {f.prenom} : {f.seances}/{club.parrainage.objectif} séances {f.seances >= club.parrainage.objectif && "✓"}
-          </p>
-        ))}
-        {club.parrainage.recompense && <p className="mt-2 text-xs font-semibold text-emerald-700">🦒 Avatar exclusif débloqué !</p>}
       </section>
 
-      {/* Fil d'activité */}
-      <h2 className="mb-2 text-sm font-semibold text-neutral-700">Activité récente</h2>
-      <div className="space-y-2">
-        {evenements.length === 0 && <p className="text-sm text-neutral-400">Pas encore d&apos;activité : ajoute un ami ou fais ta prochaine séance !</p>}
-        {evenements.map((e) => {
-          const m = membre(e.membreId);
-          if (!m) return null;
-          return (
-            <div key={e.id} className="rounded-xl bg-white p-3 shadow-sm">
-              <div className="flex items-start gap-3">
-                <Avatar avatarId={m.avatarId} cadreId={m.cadreId} taille="xs" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    <span className="font-semibold">{m.id === club.moi ? "Tu" : m.prenom}</span>{" "}
-                    {m.id === club.moi ? e.texte.replace(/^a /, "as ").replace(/^est /, "es ") : e.texte} {e.emoji}
-                  </p>
-                  <p className="text-[11px] text-neutral-400">{depuis(e.quand)}</p>
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {e.reactions.map((r) => (
-                  <span
-                    key={r.emoji}
-                    title={r.qui.join(", ")}
-                    className={clsx("rounded-full px-2 py-0.5 text-xs", r.moi ? "bg-orange-100 ring-1 ring-orange-300" : "bg-neutral-100")}
-                  >
-                    {r.emoji} {r.qui.length}
-                  </span>
-                ))}
-                {!horsLigne && m.id !== club.moi && (
-                  <span className="ml-auto flex gap-0.5">
-                    {REACTIONS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        onClick={() => reagir(e, emoji)}
-                        aria-label={`Réagir ${emoji}`}
-                        className={clsx("rounded-full px-1 text-base transition-transform active:scale-125", e.reactions.find((r) => r.moi)?.emoji === emoji ? "opacity-100" : "opacity-40")}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <section className="mt-8">
-        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Titres à obtenir</h2>
-        <ul className="space-y-1">
+      {/* 4. Titres à obtenir (repliable) */}
+      <details className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+        <summary className="cursor-pointer text-sm font-semibold text-neutral-700">Titres à obtenir</summary>
+        <ul className="mt-2 space-y-1.5">
           {TITRES_POSSIBLES.map((t) => (
             <li key={t.nom} className="text-xs text-neutral-500">
               {t.emoji} <span className="font-medium text-neutral-700">{t.nom}</span> · {t.description}
             </li>
           ))}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { addDays, parseISO } from "./gamification";
 // séances : les défis passés comptent aussi, et un même historique donne
 // toujours les mêmes défis (tirage déterministe à partir de la date).
 
-export const XP_DEFI = 200;
+export const XP_DEFI = 100;
 
 export interface Defi {
   id: string;
@@ -78,7 +78,7 @@ export function defisDeLaSemaine(debut: string, toutes: Session[]): Defi[] {
   const fait = volume(faites);
 
   // Défi 1, toujours : les séances de la semaine.
-  const defis: Defi[] = [defi("seances", "🎯", `Complète tes ${n} séance${n > 1 ? "s" : ""} de la semaine`, faites.length, n)];
+  const defis: Defi[] = [defi("seances", "🎯", n > 1 ? `Complète tes ${n} séances de la semaine` : "Complète ta séance de la semaine", faites.length, n)];
 
   // Défis liés au contenu des séances de la semaine (objectif : ~60 % du volume prévu).
   const contenu: Defi[] = [];

@@ -40,3 +40,40 @@ describe("personnages calés sur le programme", () => {
     expect(faites[1]).toBeLessThanOrEqual(faites[2]);
   });
 });
+
+describe("niveaux des personnages", () => {
+  it("entre 3 et 10 selon leur elo", () => {
+    const t = todayISO();
+    for (const semaines of [1, 8, 30]) {
+      const ref = programme({ semainesPassees: semaines, seances: 3 }).sessions;
+      const n = PERSONNAGES.map((p) => membrePersonnage(p, ref, t, `${t}T23:59`).membre.niveau);
+      expect(n[0]).toBeGreaterThanOrEqual(3);
+      expect(n[2]).toBeLessThanOrEqual(10);
+      expect(n[0]).toBeLessThanOrEqual(n[1]);
+      expect(n[1]).toBeLessThanOrEqual(n[2]);
+    }
+  });
+});
+
+describe("commentaires partagés", () => {
+  it("texte brut uniquement, sans balises ni caractères invisibles, 280 caractères max", async () => {
+    const { nettoyerCommentaire } = await import("@/lib/club");
+    expect(nettoyerCommentaire('<script>alert("x")</script>Super‮ séance')).toBe('alert("x")Super séance');
+    expect(nettoyerCommentaire("   ")).toBeUndefined();
+    expect(nettoyerCommentaire("a".repeat(500))!.length).toBe(280);
+  });
+});
+
+describe("étapes du fil", () => {
+  it("annonce les paliers de séances et les séries d'affilée", () => {
+    const t = todayISO();
+    const ref = programme({ semainesPassees: 2, seances: 3 }).sessions;
+    const hugo = PERSONNAGES[2];
+    const r = membrePersonnage({ ...hugo, elo: 1500 }, ref, t, `${t}T23:59`); // assiduité 100 %
+    const textes = r.evenements.map((e) => e.texte);
+    expect(textes).toContain("a fait sa toute première séance");
+    expect(textes).toContain("a atteint 5 séances");
+    expect(textes).toContain("enchaîne 3 séances d'affilée");
+    expect(textes.some((x) => x.includes("débloqué"))).toBe(false);
+  });
+});

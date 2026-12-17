@@ -1,8 +1,5 @@
 import type { Genre, Program, Session } from "@/types";
 import { accord, addDays, computeStats, niveauPour, todayISO, XP, type GamiStats } from "./gamification";
-import { PARCOURS } from "./parcours";
-import { getAvatar } from "./avatars";
-import { getCadre } from "./cadres";
 import { titresDe } from "./titres";
 
 // Club : membres (vrais comptes + personnages fictifs) et fil d'activité.
@@ -30,6 +27,26 @@ export interface Evenement {
   quand: string; // ISO date-heure
   emoji: string;
   texte: string; // sans le prénom (« a terminé sa séance … »)
+  commentaire?: string; // commentaire de fin de séance, partagé avec les amis
+}
+
+const COMMENTAIRE_MAX = 280;
+
+/**
+ * Nettoie un commentaire avant de le montrer aux autres : texte brut uniquement
+ * (React l'affiche échappé, jamais comme du HTML), sans caractères de contrôle
+ * ni balises, espaces resserrés, longueur limitée.
+ */
+export function nettoyerCommentaire(texte: string | undefined): string | undefined {
+  if (!texte) return undefined;
+  const propre = texte
+    .normalize("NFC")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, COMMENTAIRE_MAX);
+  return propre || undefined;
 }
 
 const JOURS_FIL = 21;
@@ -47,21 +64,49 @@ const heureDe = (cle: string, min = 7, max = 21) => {
 };
 
 /** Événements communs à tous : séance, niveau, déblocage, médaille. */
-function evenementsProgression(membreId: string, genre: Genre | undefined, faites: { id: string; jour: string; titre?: string }[], niveauApres: (k: number) => number, depuis: string): Evenement[] {
+type Faite = { id: string; jour: string; titre?: string; commentaire?: string; manquee?: boolean };
+
+const PALIERS_SEANCES = [1, 5, 10, 15, 20, 24, 30, 40, 50, 75, 100, 150, 200];
+const PALIER_SERIE = 3; // série annoncée tous les 3 (3, 6, 9…)
+
+/**
+ * Événements du fil : séances terminées (avec le commentaire éventuel) et
+ * étapes marquantes : paliers de séances, séries d'affilée (remises à zéro
+ * par une séance manquée, sans jeton de gel) et niveaux ronds (5, 10…).
+ * Les déblocages d'avatars ou de cadres, trop fréquents, n'y figurent pas.
+ * `suite` : séances faites et manquées, dans l'ordre chronologique.
+ */
+function evenementsProgression(membreId: string, genre: Genre | undefined, suite: Faite[], niveauApres: (k: number) => number, depuis: string): Evenement[] {
   const out: Evenement[] = [];
-  faites.forEach((f, i) => {
-    const k = i + 1;
-    if (f.jour < depuis) return;
-    const quand = `${f.jour}T${heureDe(`${membreId}:${f.id}`)}:00`;
-    out.push({ id: `${membreId}:s:${f.id}`, membreId, quand, emoji: "✅", texte: f.titre ? `a terminé sa séance « ${f.titre} »` : "a terminé sa séance" });
-    const niv = niveauApres(k);
-    if (niv > niveauApres(k - 1)) out.push({ id: `${membreId}:n:${niv}`, membreId, quand, emoji: "⬆️", texte: `${accord(genre, "est passée", "est passé", "est passé·e")} au niveau ${niv}` });
-    const deb = PARCOURS[k - 1];
-    if (deb) {
-      const libelle = deb.type === "avatar" ? `l'avatar ${getAvatar(deb.id).emoji}` : `le cadre ${getCadre(deb.id).nom}`;
-      out.push({ id: `${membreId}:d:${k}`, membreId, quand, emoji: "🎁", texte: `a débloqué ${libelle}` });
+  let k = 0;
+  let serie = 0;
+  for (const f of suite) {
+    if (f.manquee) {
+      serie = 0;
+      continue;
     }
-  });
+    k++;
+    serie++;
+    if (f.jour < depuis) continue;
+    const quand = `${f.jour}T${heureDe(`${membreId}:${f.id}`)}:00`;
+    out.push({
+      id: `${membreId}:s:${f.id}`,
+      membreId,
+      quand,
+      emoji: "✅",
+      texte: f.titre ? `a terminé sa séance « ${f.titre} »` : "a terminé sa séance",
+      commentaire: nettoyerCommentaire(f.commentaire),
+    });
+    // Étapes : affichées juste après la séance (une seconde plus tard pour l'ordre du fil).
+    const apres = quand.replace(/:00$/, ":01");
+    if (PALIERS_SEANCES.includes(k))
+      out.push({ id: `${membreId}:j:${k}`, membreId, quand: apres, emoji: k === 1 ? "🐣" : "🏆", texte: k === 1 ? "a fait sa toute première séance" : `a atteint ${k} séances` });
+    if (serie >= PALIER_SERIE && serie % PALIER_SERIE === 0)
+      out.push({ id: `${membreId}:r:${f.id}`, membreId, quand: apres, emoji: "🔥", texte: `enchaîne ${serie} séances d'affilée` });
+    const niv = niveauApres(k);
+    if (niv > niveauApres(k - 1) && niv % 5 === 0)
+      out.push({ id: `${membreId}:n:${niv}`, membreId, quand: apres, emoji: "🎉", texte: `${accord(genre, "est passée", "est passé", "est passé·e")} au niveau ${niv}` });
+  }
   return out;
 }
 
@@ -84,6 +129,17 @@ export const PERSONNAGES: Personnage[] = [
   { id: "bot-noe", prenom: "Noé", genre: "homme", avatarId: "robot", cadreId: "bronze", elo: 400 },
   { id: "bot-lena", prenom: "Léna", genre: "femme", avatarId: "robot", cadreId: "argent", elo: 800 },
   { id: "bot-hugo", prenom: "Hugo", genre: "homme", avatarId: "robot", cadreId: "or", elo: 1200 },
+];
+
+const COMMENTAIRES_PERSONNAGES = [
+  "Dur aujourd'hui mais fait 💪",
+  "Les fentes piquent toujours autant 😅",
+  "Super séance, je me sens en forme !",
+  "Gainage validé, prochaine fois je tiens plus longtemps",
+  "Séance rapide entre midi et deux",
+  "Les mollets s'en souviendront demain",
+  "Pas motivé au début, content de l'avoir faite",
+  "Bonne séance, la sortie de dimanche va être meilleure",
 ];
 
 /** Assiduité d'un personnage : part des séances du programme qu'il réalise. */
@@ -119,10 +175,11 @@ export function membrePersonnage(
   const sessions = seancesPersonnage(p, reference, today, maintenant);
   const stats = computeStats([{ id: p.id, createdAt: "", statut: "actif", sessions } as unknown as Program], undefined, today);
   const titres = titresDe(stats, p.genre, today).map((t) => `${t.emoji} ${t.nom}`);
-  const faites = sessions.filter((s) => s.status === "faite").map((s) => ({ id: s.id, jour: s.date, titre: s.titre }));
+  const faites = sessions.map((s) => ({ id: s.id, jour: s.date, titre: s.titre, manquee: s.status !== "faite", commentaire: hasard(`${p.id}:c:${s.id}`) < 0.3 ? COMMENTAIRES_PERSONNAGES[graine(`${p.id}:cc:${s.id}`) % COMMENTAIRES_PERSONNAGES.length] : undefined }));
   const niveauApres = (k: number) => niveauPour(k * (XP.seance + XP.jourPrevu) + Math.floor(k / XP.serieTous) * XP.serie).niveau;
   return {
-    membre: { id: p.id, prenom: p.prenom, avatarId: p.avatarId, cadreId: p.cadreId, niveau: stats.niveau.niveau, titre: titres[0] ?? null, titres, fictif: true },
+    // Niveau affiché borné selon l'elo : environ 3-4 (400), 5-7 (800), 8-10 (1200).
+    membre: { id: p.id, prenom: p.prenom, avatarId: p.avatarId, cadreId: p.cadreId, niveau: Math.max(Math.round(p.elo / 160) + 1, Math.min(Math.round(p.elo / 120), stats.niveau.niveau)), titre: titres[0] ?? null, titres, fictif: true },
     evenements: evenementsProgression(p.id, p.genre, faites, niveauApres, addDays(today, -JOURS_FIL)).filter((e) => e.quand.slice(0, 16) <= maintenant.replace("Z", "")),
   };
 }
@@ -160,10 +217,11 @@ export function membreReel(
   today = todayISO()
 ): { membre: Membre; evenements: Evenement[] } {
   const titres = titresDe(stats, donnees.genre, today).map((t) => `${t.emoji} ${t.nom}`);
+  // Faites et manquées (une séance passée non faite casse la série).
   const faites = donnees.programs
     .flatMap((p) => p.sessions)
-    .filter((s) => s.status === "faite")
-    .map((s) => ({ id: s.id, jour: s.dateRealisation ?? s.date, titre: s.titre }))
+    .filter((s) => s.status === "faite" || s.status === "manquee" || s.date < today)
+    .map((s) => ({ id: s.id, jour: s.status === "faite" ? (s.dateRealisation ?? s.date) : s.date, titre: s.titre, manquee: s.status !== "faite", commentaire: s.feedbackApres?.commentaire }))
     .sort((a, b) => a.jour.localeCompare(b.jour));
   const niveauApres = (k: number) => niveauPour(k * (XP.seance + XP.jourPrevu) + Math.floor(k / XP.serieTous) * XP.serie).niveau;
   const evenements = evenementsProgression(user.id, donnees.genre, faites, niveauApres, addDays(today, -JOURS_FIL));

@@ -52,8 +52,8 @@ export function sessionXp(s: Session): number {
   );
 }
 
-/** XP pour passer du niveau n au suivant : 200 au début, +50 par niveau, plafonné à 600. */
-export const coutNiveau = (n: number) => Math.min(600, 150 + 50 * n);
+/** XP pour passer du niveau n au suivant : 400, puis +100 par niveau, plafonné à 1200 (~niveau 15 en 8 semaines à 3 séances). */
+export const coutNiveau = (n: number) => Math.min(1200, 300 + 100 * n);
 
 // Titres par paliers de niveaux : [niveau minimum, [femme, homme, neutre]]
 const TITRES: [number, [string, string, string]][] = [
@@ -80,7 +80,7 @@ export function titreNiveau(niveau: number, genre: Genre | undefined): string {
   return accord(genre, f, h, n);
 }
 
-/** Niveau illimité, rapide au début (200 XP pour le niveau 2, 250 pour le 3…, puis 600 par niveau). */
+/** Niveau illimité (400 XP pour le niveau 2, 500 pour le 3…, puis 1200 par niveau). */
 export function niveauPour(xp: number) {
   let niveau = 1;
   let min = 0;
@@ -93,6 +93,7 @@ export function niveauPour(xp: number) {
 }
 
 // ---------- Jalons (bonus d'XP ponctuels) ----------
+// Tous atteignables en 8 semaines à 3 séances par semaine (24 séances), sauf « Programme terminé ».
 export interface Jalon {
   id: string;
   emoji: string;
@@ -111,16 +112,14 @@ export const JALONS: Jalon[] = [
   { id: "seances_10", emoji: "💪", titre: "10 séances", xp: 400, atteint: (s) => s.total >= 10 },
   { id: "seances_15", emoji: "🎖️", titre: "15 séances", xp: 500, atteint: (s) => s.total >= 15 },
   { id: "seances_20", emoji: "🏆", titre: "20 séances", xp: 600, atteint: (s) => s.total >= 20 },
-  { id: "seances_30", emoji: "⭐", titre: "30 séances", xp: 800, atteint: (s) => s.total >= 30 },
-  { id: "seances_50", emoji: "🌟", titre: "50 séances", xp: 1000, atteint: (s) => s.total >= 50 },
-  { id: "seances_100", emoji: "👑", titre: "100 séances", xp: 2000, atteint: (s) => s.total >= 100 },
+  { id: "seances_24", emoji: "👑", titre: "24 séances", xp: 1000, atteint: (s) => s.total >= 24 },
   { id: "semaine_1", emoji: "📅", titre: "Première semaine complète", xp: 200, atteint: (s) => s.semainesCompletes >= 1 },
   { id: "semaines_2", emoji: "🗒️", titre: "2 semaines complètes", xp: 250, atteint: (s) => s.semainesCompletes >= 2 },
   { id: "semaines_4", emoji: "🗓️", titre: "4 semaines complètes", xp: 400, atteint: (s) => s.semainesCompletes >= 4 },
   { id: "semaines_8", emoji: "📆", titre: "8 semaines complètes", xp: 600, atteint: (s) => s.semainesCompletes >= 8 },
   { id: "serie_6", emoji: "⚡", titre: "Série de 6 séances", xp: 300, atteint: (s) => s.streakRecord >= 6 },
   { id: "serie_12", emoji: "🚀", titre: "Série de 12 séances", xp: 600, atteint: (s) => s.streakRecord >= 12 },
-  { id: "programme", emoji: "🏁", titre: "Programme terminé", xp: 1000, atteint: (s) => s.programmeTermine },
+  { id: "programme", emoji: "🏁", titre: "Programme terminé", xp: 500, atteint: (s) => s.programmeTermine },
 ];
 
 // ---------- Statistiques globales ----------
