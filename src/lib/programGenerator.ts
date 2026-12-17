@@ -44,36 +44,44 @@ interface GenerationParams {
 }
 
 export const DUREE_MAX_DEFAUT = 25;
-export const DUREES_POSSIBLES = [15, 20, 25, 30, 40];
-const ECHAUFFEMENT_MIN = 5;
+export const DUREES_POSSIBLES = [5, 10, 15, 20, 25, 30];
+
+/** Échauffement compté dans la durée : réduit pour les séances très courtes. */
+export function echauffementPour(dureeMax: number): number {
+  return dureeMax <= 10 ? 1 : dureeMax <= 15 ? 3 : 5;
+}
 
 /** Durée estimée d'une séance en minutes : échauffement + temps d'effort + récupération. */
-export function estimerDureeMinutes(exercises: SessionExercise[]): number {
+export function estimerDureeMinutes(exercises: SessionExercise[], echauffement = 5): number {
   const secondes = exercises.reduce(
     (t, se) => t + se.series.reduce((u, set) => u + (set.dureeSecondes ?? (set.repetitions ?? 10) * 3) + set.reposSecondes, 0),
     0
   );
-  return Math.round(ECHAUFFEMENT_MIN + secondes / 60);
+  return Math.round(echauffement + secondes / 60);
 }
 
 /**
- * Raccourcit une séance jusqu'à tenir dans la durée visée, dans cet ordre :
- * 1) 3 séries max par exercice, 2) retrait des exercices en fin de liste
- * (on en garde au moins 3, gainage compris), 3) 2 séries par exercice.
+ * Raccourcit une séance jusqu'à tenir dans la durée visée, par paliers :
+ * 3 séries max → 3 exercices → 2 séries → 2 exercices → 1 série → 1 exercice.
+ * Les exercices retirés sont pris en fin de liste, en gardant le gainage tant que possible.
  */
 export function tenirDansDuree(exercises: SessionExercise[], dureeMax: number): SessionExercise[] {
   let exs = exercises;
-  const trop = () => estimerDureeMinutes(exs) > dureeMax;
-  const limiterSeries = (n: number) => (exs = exs.map((e) => ({ ...e, series: e.series.slice(0, Math.max(n, 1)) })));
-  if (trop()) limiterSeries(3);
-  while (trop() && exs.length > 3) {
-    let i = exs.length - 1;
-    // on garde un exercice de gainage s'il n'y en a qu'un
-    const estGainage = (e: SessionExercise) => EXERCISES.find((x) => x.id === e.exerciseId)?.type === "gainage";
-    if (estGainage(exs[i]) && exs.filter(estGainage).length === 1) i--;
-    exs = exs.filter((_, j) => j !== i);
+  const echauffement = echauffementPour(dureeMax);
+  const trop = () => estimerDureeMinutes(exs, echauffement) > dureeMax;
+  const estGainage = (e: SessionExercise) => EXERCISES.find((x) => x.id === e.exerciseId)?.type === "gainage";
+  const limiterSeries = (n: number) => (exs = exs.map((e) => ({ ...e, series: e.series.slice(0, n) })));
+  const limiterExercices = (n: number) => {
+    while (trop() && exs.length > n) {
+      let i = exs.length - 1;
+      if (estGainage(exs[i]) && exs.filter(estGainage).length === 1 && exs.length > 1) i--;
+      exs = exs.filter((_, j) => j !== i);
+    }
+  };
+  for (const [series, exercices] of [[3, 3], [2, 2], [1, 1]]) {
+    if (trop()) limiterSeries(series);
+    limiterExercices(exercices);
   }
-  if (trop()) limiterSeries(2);
   return exs;
 }
 
@@ -218,7 +226,7 @@ export function changerDureeMax(program: Program, dureeMax: number, avecCharge: 
       return {
         ...s,
         exercises,
-        dureeEstimeeMinutes: estimerDureeMinutes(exercises),
+        dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffementPour(dureeMax)),
         typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
       };
     }),
@@ -258,7 +266,7 @@ export function generateProgram(params: GenerationParams): Program {
 
       const typesPrincipaux = Array.from(new Set(exercisesAvecSeries.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type)));
 
-      const dureeEstimee = estimerDureeMinutes(exercisesAvecSeries);
+      const dureeEstimee = estimerDureeMinutes(exercisesAvecSeries, echauffementPour(params.dureeMaxMinutes ?? DUREE_MAX_DEFAUT));
 
       sessions.push({
         id: uid("sess"),

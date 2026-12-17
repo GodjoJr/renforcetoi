@@ -185,7 +185,7 @@ export default function NouveauProgrammePage() {
 
         <div>
           <label className="mb-1.5 block text-sm font-medium">Durée maximale d&apos;une séance</label>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-6 gap-1.5">
             {DUREES_POSSIBLES.map((d) => (
               <button
                 type="button"

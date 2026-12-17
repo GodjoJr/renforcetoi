@@ -127,7 +127,7 @@ export default function ProfilPage() {
           <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
             <p className="text-sm font-medium">Durée maximale des séances</p>
             <p className="mb-2 text-xs text-neutral-400">S&apos;applique aux séances à venir de « {programmeActif.nom} ».</p>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-6 gap-1.5">
               {DUREES_POSSIBLES.map((d) => (
                 <button
                   key={d}

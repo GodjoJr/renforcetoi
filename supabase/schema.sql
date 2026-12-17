@@ -98,3 +98,15 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure handle_new_user();
+
+-- Codes secrets (voir src/app/api/codes/route.ts) : chaque code ne peut être
+-- utilisé qu'une fois par compte, quel que soit l'appareil. La clé primaire
+-- (code, user_id) garantit qu'un second essai échoue, même simultané.
+-- Accès réservé au serveur (clé de service) : RLS activée sans aucune policy.
+create table if not exists codes_utilises (
+  code text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  utilise_le timestamptz not null default now(),
+  primary key (code, user_id)
+);
+alter table codes_utilises enable row level security;
