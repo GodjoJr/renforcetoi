@@ -205,3 +205,20 @@ create table if not exists erreurs (
 alter table erreurs enable row level security;
 grant select, insert, delete on public.erreurs to service_role;
 grant usage, select on sequence erreurs_id_seq to service_role;
+
+-- ---------------------------------------------------------------------
+-- Sécurité et RGPD (audit v1.6.1)
+-- ---------------------------------------------------------------------
+-- Taille maximale des données synchronisées d'un compte (1 Mo) : empêche de
+-- remplir la base avec un envoi abusif.
+alter table donnees_utilisateur drop constraint if exists donnees_taille_max;
+alter table donnees_utilisateur add constraint donnees_taille_max check (pg_column_size(donnees) < 1048576);
+
+-- Durées de conservation (purge automatique chaque nuit à 3 h) :
+-- tentatives (contiennent des adresses IP) : 24 h ; erreurs et signalements : 90 jours.
+--   create extension if not exists pg_cron;
+--   select cron.schedule('purge-rgpd-renforcetoi', '0 3 * * *', $$
+--     delete from public.tentatives where derniere < now() - interval '24 hours';
+--     delete from public.erreurs where cree_le < now() - interval '90 days';
+--     delete from public.signalements where cree_le < now() - interval '90 days';
+--   $$);

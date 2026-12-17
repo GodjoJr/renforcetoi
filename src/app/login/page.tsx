@@ -291,6 +291,15 @@ function LoginForm() {
             Le code d&apos;invitation t&apos;est communiqué directement par l&apos;administrateur de l&apos;application.
           </p>
         )}
+        {mode === "inscription" && (
+          <p className="mt-2 text-center text-[11px] leading-relaxed text-neutral-400">
+            En créant un compte, tu acceptes que tes données soient traitées pour faire fonctionner l&apos;application, comme décrit dans les{" "}
+            <a href="/mentions-legales" className="underline">
+              mentions légales et la politique de confidentialité
+            </a>
+            . Moins de 15 ans : avec l&apos;accord d&apos;un parent.
+          </p>
+        )}
         <a href="/mentions-legales" className="mt-6 block text-center text-xs text-neutral-400 underline">
           Mentions légales et confidentialité
         </a>

@@ -5,6 +5,7 @@ import { assainir, membrePersonnage, membreReel, PERSONNAGES, reactionsPersonnag
 import { computeStats, avatarDebloque, todayISO } from "@/lib/gamification";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { extrasDepuisCodes } from "@/lib/recompenses";
+import { AVATAR_TUTORIEL } from "@/lib/avatars";
 import { AVATAR_PARRAINAGE, codeParrainage, SEANCES_PARRAINAGE } from "@/lib/parrainage";
 import type { DonneesSynchronisees } from "@/lib/store";
 
@@ -60,6 +61,8 @@ export async function GET() {
     const codes = (utilises ?? [])
       .filter((c) => c.user_id === u.id)
       .map((c) => ({ code: c.code as string, recompenses: recompensesCode.get(c.code as string) ?? [], date: "" }));
+    // Tutoriel terminé : avatar offert (cosmétique, déclaré par le profil).
+    if (d?.profile?.tutoFait) codes.push({ code: "TUTORIEL", recompenses: [`avatar:${AVATAR_TUTORIEL}`], date: "" });
     if (parrainageReussi(u.id)) codes.push({ code: "PARRAINAGE", recompenses: [`avatar:${AVATAR_PARRAINAGE}`], date: "" });
     const extras = extrasDepuisCodes(codes);
     const progs = programmes.get(u.id) ?? [];

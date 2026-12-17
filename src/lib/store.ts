@@ -48,9 +48,12 @@ interface Store extends AppState {
   skipSession: (sessionId: string) => void;
   /** Gère le retard : "replanifier" décale les séances, "passer" saute celles en retard. Renvoie le nombre de séances sautées. */
   rattraperRetard: (programId: string, mode: "replanifier" | "passer") => number;
-  saveFeedbackAvant: (sessionId: string, feedback: FeedbackAvant) => void;
+  /** `conserver` faux (pas de consentement) : la séance est adaptée au ressenti, mais seules des valeurs neutres sont enregistrées. */
+  saveFeedbackAvant: (sessionId: string, feedback: FeedbackAvant, conserver?: boolean) => void;
   completeSession: (sessionId: string, feedback: FeedbackApres) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  /** Retrait du consentement : remplace tous les ressentis enregistrés par des valeurs neutres. */
+  effacerDonneesSante: () => void;
   syncWithAuthUser: (userId: string, prenom?: string) => void;
   resetToGuest: () => void;
 }
@@ -89,6 +92,9 @@ function defaultProfile(): UserProfile {
     avatarId: "renard",
   };
 }
+
+/** Ressenti neutre, enregistré quand l'utilisateur refuse le stockage de ses données de santé. */
+export const RESSENTI_NEUTRE = { sommeil: 3, motivation: 3, fatigue: 3, courbatures: 3 };
 
 export const useStore = create<Store>()(
   persist(
@@ -227,7 +233,7 @@ export const useStore = create<Store>()(
         return sautees;
       },
 
-      saveFeedbackAvant: (sessionId, feedback) =>
+      saveFeedbackAvant: (sessionId, feedback, conserver = true) =>
         set((state) => ({
           programs: state.programs.map((p) => ({
             ...p,
@@ -238,7 +244,7 @@ export const useStore = create<Store>()(
               const r = ajusterSeance(exercisesPrevus, dureePrevueMinutes, feedback, contexteSeance(state.programs, p, s));
               return {
                 ...s,
-                feedbackAvant: feedback,
+                feedbackAvant: conserver ? feedback : { ...RESSENTI_NEUTRE },
                 exercisesPrevus,
                 dureePrevueMinutes,
                 exercises: r.exercises,
@@ -265,6 +271,22 @@ export const useStore = create<Store>()(
       },
 
       updateProfile: (patch) => set((state) => ({ profile: { ...state.profile, ...patch } })),
+      effacerDonneesSante: () =>
+        set((state) => ({
+          profile: { ...state.profile, consentementSante: false },
+          programs: state.programs.map((p) => ({
+            ...p,
+            sessions: p.sessions.map((s) =>
+              s.feedbackAvant || s.feedbackApres
+                ? {
+                    ...s,
+                    feedbackAvant: s.feedbackAvant ? { ...RESSENTI_NEUTRE } : undefined,
+                    feedbackApres: s.feedbackApres ? { ...s.feedbackApres, douleur: 1 } : undefined,
+                  }
+                : s
+            ),
+          })),
+        })),
 
       // Appelé à chaque changement de session Supabase. Si l'identifiant de
       // compte diffère de celui déjà stocké localement (appareil partagé par

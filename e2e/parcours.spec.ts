@@ -34,7 +34,12 @@ test("faire une séance de bout en bout, choisir un œuf, la retrouver dans l'hi
   // Première séance : choix de l'œuf du compagnon.
   await page.getByRole("button", { name: "Lapin" }).click();
   await page.getByRole("button", { name: "Choisir cet œuf" }).click();
-  await page.getByRole("button", { name: /va le voir éclore/ }).click();
+  // Tant que l'œuf n'a pas éclos, l'accueil est bloqué par une bulle qui y mène.
+  await page.goto("/");
+  const bulle = page.getByRole("dialog", { name: "Ton œuf va éclore" });
+  await expect(bulle).toBeVisible();
+  await page.screenshot({ path: "node_modules/.cache/playwright/bulle-oeuf.png" });
+  await bulle.getByRole("link", { name: /Voir mon œuf/ }).click();
   await expect(page).toHaveURL(/\/compagnon/);
   await expect(page.getByText(/Comment l'appelles-tu/)).toBeVisible({ timeout: 10_000 });
 
@@ -59,4 +64,25 @@ test("mentions légales accessibles", async ({ page }) => {
   await page.goto("/mentions-legales");
   await expect(page.getByRole("heading", { name: /Mentions légales/ })).toBeVisible();
   await expect(page.getByText(/Données personnelles/)).toBeVisible();
+});
+
+test("tutoriel de première connexion : on touche l'onglet indiqué, puis récompenses", async ({ page }) => {
+  await page.goto("/");
+  const etapes = [["Accueil", "Planning"], ["Planning", "Stats"], ["Stats", "Club"], ["Club", "Profil"]] as const;
+  for (const [titre, suivant] of etapes) {
+    await expect(page.getByRole("dialog", { name: `Tutoriel : ${titre}` })).toBeVisible();
+    if (titre === "Planning") await page.screenshot({ path: "node_modules/.cache/playwright/tuto.png" });
+    await page.locator("nav").getByRole("link", { name: suivant }).click();
+  }
+  const fin = page.getByRole("dialog", { name: "Tutoriel : Profil" });
+  await expect(fin).toBeVisible();
+  await fin.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByText("Bienvenue dans RenforceToi !")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Tutoriel terminé" }).getByText(/\+100 XP/)).toBeVisible();
+});
+
+test("tutoriel passé : récompenses reçues quand même", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Passer le tutoriel" }).click();
+  await expect(page.getByText("Bienvenue dans RenforceToi !")).toBeVisible();
 });

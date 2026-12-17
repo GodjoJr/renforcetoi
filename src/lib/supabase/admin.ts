@@ -19,11 +19,14 @@ export function estBloque(user: Pick<User, "banned_until"> | null | undefined): 
  * Utilisateur connecté, vérifié auprès de Supabase (getUser fait un appel
  * réseau : on obtient l'état à jour, y compris un blocage récent).
  */
-export async function utilisateurCourant(): Promise<User | null> {
+export async function utilisateurCourant({ inclureBloques = false } = {}): Promise<User | null> {
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
   const { data } = await supabase.auth.getUser();
-  return data.user ?? null;
+  const user = data.user ?? null;
+  // Un compte bloqué garde un jeton valide jusqu'à 1 h : on le refuse dès maintenant.
+  if (user && estBloque(user) && !inclureBloques) return null;
+  return user;
 }
 
 /** Renvoie le client admin si l'appelant est un administrateur non bloqué, sinon null. */

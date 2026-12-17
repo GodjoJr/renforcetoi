@@ -79,6 +79,8 @@ export default function SeanceDetail({ id }: { id: string }) {
     });
   const [avant, setAvant] = useState<FeedbackAvant>({ sommeil: 5, motivation: 5, fatigue: 1, courbatures: 1 });
   const [apres, setApres] = useState<FeedbackApres>({ difficulte: 3, satisfaction: 3, douleur: 1, performance: "comme_prevu" });
+  const consentement = useStore((s) => s.profile.consentementSante);
+  const updateProfile = useStore((s) => s.updateProfile);
   const [nouvelleDate, setNouvelleDate] = useState(session?.date ?? "");
   const [afficherDeplacement, setAfficherDeplacement] = useState(false);
   const [bravo, setBravo] = useState<{ xp: number; niveau: string; messages: Celebration[]; graines: number; oeuf: boolean } | null>(null);
@@ -142,7 +144,8 @@ export default function SeanceDetail({ id }: { id: string }) {
   const dejaFaite = session.status === "faite";
 
   function demarrer() {
-    saveFeedbackAvant(session!.id, avant);
+    // Sans consentement : séance adaptée au ressenti du jour, mais rien n'est conservé.
+    saveFeedbackAvant(session!.id, avant, !!consentement);
     setEtape("en_cours");
   }
 
@@ -224,7 +227,8 @@ export default function SeanceDetail({ id }: { id: string }) {
           Séance complétée ✅
           {session.feedbackApres && (
             <p className="mt-1 text-emerald-700">
-              Difficulté ressentie : {session.feedbackApres.difficulte}/5 · Douleur : {session.feedbackApres.douleur}/5
+              Difficulté ressentie : {session.feedbackApres.difficulte}/5
+              {consentement && <> · Douleur : {session.feedbackApres.douleur}/5</>}
             </p>
           )}
         </section>
@@ -232,6 +236,23 @@ export default function SeanceDetail({ id }: { id: string }) {
         <section className="mt-6">
           {session.notesAdaptation && (
             <p className="mb-4 rounded-xl bg-sky-50 p-3 text-xs text-sky-800">🔄 {session.notesAdaptation}</p>
+          )}
+          {consentement === undefined && (
+            <div className="mb-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm">
+              <p className="font-semibold text-sky-900">Tes ressentis sont des données de santé</p>
+              <p className="mt-1 text-xs leading-relaxed text-sky-800">
+                Sommeil, fatigue, courbatures et douleur servent à adapter tes séances. Acceptes-tu qu&apos;ils soient enregistrés (sur ton appareil et dans
+                ton compte) ? Tu peux changer d&apos;avis à tout moment dans le Profil. Sans accord, la séance reste adaptée le jour même, sans rien conserver.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => updateProfile({ consentementSante: true })} className="flex-1 rounded-xl bg-sky-600 py-2 text-xs font-semibold text-white">
+                  J&apos;accepte
+                </button>
+                <button onClick={() => updateProfile({ consentementSante: false })} className="flex-1 rounded-xl border border-sky-200 bg-white py-2 text-xs font-semibold text-sky-800">
+                  Non merci
+                </button>
+              </div>
+            </div>
           )}
           <h2 className="mb-3 font-semibold">Avant la séance, comment te sens-tu ?</h2>
           <Slider label="Qualité du sommeil" bornes={["très mauvaise", "excellente"]} value={avant.sommeil} onChange={(v) => setAvant({ ...avant, sommeil: v })} />
@@ -382,7 +403,7 @@ export default function SeanceDetail({ id }: { id: string }) {
           <h2 className="mb-3 font-semibold">Comment s&apos;est passée la séance ?</h2>
           <Slider label="Difficulté ressentie" value={apres.difficulte} onChange={(v) => setApres({ ...apres, difficulte: v })} />
           <Slider label="Satisfaction" value={apres.satisfaction} onChange={(v) => setApres({ ...apres, satisfaction: v })} />
-          <Slider label="Douleur / gêne" value={apres.douleur} onChange={(v) => setApres({ ...apres, douleur: v })} />
+          {consentement && <Slider label="Douleur / gêne" value={apres.douleur} onChange={(v) => setApres({ ...apres, douleur: v })} />}
           <div className="mb-4">
             <p className="mb-1.5 text-sm">Performance par rapport à ce que tu attendais</p>
             <div className="grid grid-cols-3 gap-2">

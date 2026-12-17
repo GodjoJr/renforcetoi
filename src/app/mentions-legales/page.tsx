@@ -32,30 +32,50 @@ export default function MentionsLegalesPage() {
       </Bloc>
 
       <Bloc titre="Hébergement">
-        <p>Application : Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (vercel.com).</p>
+        <p>
+          Application : Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (vercel.com). Les pages et le serveur peuvent être exécutés
+          aux États-Unis.
+        </p>
         <p>Données et comptes : Supabase Inc. (supabase.com).</p>
+        <p>
+          Ces transferts hors de l&apos;Union européenne sont encadrés par le cadre de protection des données UE–États-Unis (Data Privacy Framework) et les
+          clauses contractuelles types de la Commission européenne, prévues par ces prestataires.
+        </p>
       </Bloc>
 
       <Bloc titre="Données personnelles (RGPD)">
+        <p>Responsable du traitement : {EDITEUR.nom} ({EDITEUR.contact}).</p>
+        <p className="font-medium text-neutral-700">Données traitées et finalités :</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Compte : email, prénom, mot de passe (chiffré par Supabase), pour te connecter et sécuriser l&apos;accès.</li>
+          <li>Entraînement : programmes, séances, réglages, compagnon, pour faire fonctionner l&apos;application et la synchroniser entre tes appareils.</li>
+          <li>
+            Ressentis (sommeil, fatigue, courbatures, douleur) : <strong>données de santé</strong>, enregistrées uniquement avec ton accord explicite, pour
+            adapter tes séances. Sans accord, ils servent à adapter la séance du jour mais ne sont pas conservés.
+          </li>
+          <li>Club : prénom, avatar, niveau, séances terminées et commentaires, visibles uniquement par tes amis.</li>
+          <li>Notifications (si tu les actives) : adresse d&apos;abonnement de l&apos;appareil, heure et fuseau horaire.</li>
+          <li>Signalements et erreurs techniques : message, page, type d&apos;appareil et version de l&apos;app, pour corriger les problèmes.</li>
+          <li>Sécurité : adresse IP en cas d&apos;échec d&apos;inscription, pour limiter les tentatives abusives.</li>
+        </ul>
         <p>
-          Données traitées : adresse email et prénom (compte), programmes et séances d&apos;entraînement, ressentis et commentaires, réglages du profil, et,
-          si tu les actives, l&apos;abonnement aux notifications.
+          Bases légales : exécution du service que tu as demandé (compte, entraînement, Club, notifications), ton consentement explicite (données de santé),
+          et l&apos;intérêt légitime de sécuriser et corriger l&apos;application (adresses IP, erreurs, signalements).
+        </p>
+        <p className="font-medium text-neutral-700">Durées de conservation :</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>compte et données d&apos;entraînement : tant que le compte existe, effacés à sa suppression ;</li>
+          <li>ressentis : jusqu&apos;au retrait de ton accord (effacés immédiatement) ou la suppression du compte ;</li>
+          <li>signalements et erreurs : 90 jours ;</li>
+          <li>adresses IP des tentatives d&apos;inscription : 24 heures.</li>
+        </ul>
+        <p>Aucune donnée n&apos;est vendue, ni utilisée à des fins publicitaires ou de profilage.</p>
+        <p>
+          Tes droits : accès, rectification, effacement, limitation, opposition et portabilité. Depuis le Profil, tu peux télécharger toutes tes données,
+          retirer ton accord pour les ressentis et supprimer ton compte. Pour le reste, écris à {EDITEUR.contact}. Tu peux aussi saisir la CNIL (cnil.fr).
         </p>
         <p>
-          Finalité : faire fonctionner l&apos;application (suivi des séances, synchronisation entre tes appareils, rappels, Club entre amis). Base légale :
-          exécution du service que tu as demandé. Aucune donnée n&apos;est vendue, ni utilisée à des fins publicitaires.
-        </p>
-        <p>
-          Partage : dans le Club, seuls tes amis voient ton prénom, ton avatar, ton niveau, tes séances terminées et leurs commentaires. Les données sont
-          hébergées par les prestataires ci-dessus.
-        </p>
-        <p>
-          Conservation : tant que ton compte existe. À sa suppression, tes données serveur sont effacées ; les données enregistrées sur ton appareil le
-          sont en te déconnectant ou en effaçant les données du site.
-        </p>
-        <p>
-          Tes droits : accès, rectification, effacement, portabilité, opposition. Pour les exercer, écris à {EDITEUR.contact}. Tu peux aussi saisir la CNIL
-          (cnil.fr).
+          Mineurs : avant 15 ans, l&apos;inscription nécessite l&apos;accord d&apos;un parent ou du représentant légal.
         </p>
       </Bloc>
 

@@ -6,7 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { labelObjectif } from "@/lib/programGenerator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
-import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
+import { AVATAR_OPTIONS, AVATAR_TUTORIEL, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
 import { Pencil, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield, Trash2 } from "lucide-react";
 import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
@@ -17,6 +17,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import RappelsPush from "@/components/RappelsPush";
 import SignalerProbleme from "@/components/SignalerProbleme";
 import SupprimerCompte from "@/components/SupprimerCompte";
+import MesDonnees from "@/components/MesDonnees";
 import ReglagesProgramme from "@/components/ReglagesProgramme";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
@@ -107,7 +108,7 @@ export default function ProfilPage() {
                       setChoixAvatarOuvert(false);
                     }}
                     className={`relative flex aspect-square items-center justify-center rounded-full text-xl ${ok ? "" : "bg-neutral-200"} ${
-                      a.id === profile.avatarId ? "ring-2 ring-offset-2 ring-neutral-800" : ""
+                      a.id === getAvatar(profile.avatarId).id ? "ring-2 ring-offset-2 ring-neutral-800" : ""
                     } ${avatarVerrouille === a.id ? "ring-2 ring-offset-2 ring-sky-400" : ""}`}
                     style={ok ? { background: a.fond } : undefined}
                     aria-label={ok ? a.id : `${a.id} (verrouillé)`}
@@ -120,7 +121,7 @@ export default function ProfilPage() {
             </div>
             {avatarVerrouille && (
               <p className="mt-3 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-800">
-                🔒 Pour débloquer {getAvatar(avatarVerrouille).emoji} : {AVATAR_DEBLOCAGES[avatarVerrouille]?.label ?? "avatar secret, uniquement avec un code"}
+                🔒 Pour débloquer {getAvatar(avatarVerrouille).emoji} : {AVATAR_DEBLOCAGES[avatarVerrouille]?.label ?? (avatarVerrouille === AVATAR_TUTORIEL ? "terminer le tutoriel (Profil → Revoir le tutoriel)" : "avatar secret, uniquement avec un code")}
               </p>
             )}
 
@@ -358,6 +359,13 @@ export default function ProfilPage() {
         </button>
       )}
 
+      <MesDonnees />
+      <button
+        onClick={() => window.dispatchEvent(new Event("renforcetoi:tutoriel"))}
+        className="mt-3 w-full rounded-xl border border-neutral-200 bg-white py-3 text-sm font-medium text-neutral-600"
+      >
+        🎓 {profile.tutoFait ? "Revoir le tutoriel" : "Faire le tutoriel (+100 XP et un avatar)"}
+      </button>
       {supabaseActif && <SignalerProbleme />}
       {supabaseActif && <SupprimerCompte />}
       <Link href="/mentions-legales" className="mt-4 block text-center text-xs text-neutral-400 underline">

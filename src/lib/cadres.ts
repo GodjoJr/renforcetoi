@@ -40,13 +40,6 @@ export const CADRES: Cadre[] = [
     test: (s) => s.total >= 5,
   },
   {
-    id: "fer",
-    nom: "Fer",
-    anneau: "conic-gradient(#4a4f55, #d9dde2, #5b6168, #eef0f2, #4a4f55)",
-    label: "Atteindre le niveau 6",
-    test: (s) => s.niveau.niveau >= 6,
-  },
-  {
     id: "argent",
     nom: "Argent",
     anneau: "conic-gradient(#8e9aa6, #f8fafc, #a7b1bb, #e2e8f0, #8e9aa6)",

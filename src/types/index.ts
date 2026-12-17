@@ -152,6 +152,8 @@ export interface UserProfile {
   codesActives?: CodeActive[]; // codes secrets déjà utilisés
   statsMasquees?: string[];
   masquerPersonnages?: boolean; // Club : cacher les personnages fictifs
+  tutoFait?: boolean; // tutoriel de première connexion terminé ou passé (récompenses reçues)
+  consentementSante?: boolean; // RGPD art. 9 : accord pour enregistrer les ressentis (données de santé) ; absent = pas encore demandé
   compagnon?: import("@/lib/compagnon").EtatCompagnon; // jeu annexe : compagnon, objets achetés et équipés
   maj?: string; // date de dernière modification du profil (fusion de la synchronisation) // identifiants des blocs masqués sur la page Statistiques
   cadreId?: string; // cadre décoratif autour de l'avatar (voir src/lib/cadres.ts)

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { estBloque } from "@/lib/supabase/admin";
 import { normaliserCode } from "@/lib/recompenses";
 import { trouverCode } from "@/lib/codesSecrets";
 import { attenteRestante, messageAttente, noterEchec, noterSucces } from "@/lib/tentatives";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   const {
     data: { user: compte },
   } = await supabase.auth.getUser();
-  if (!compte) return NextResponse.json({ error: "Connecte-toi pour utiliser un code." }, { status: 401 });
+  if (!compte || estBloque(compte)) return NextResponse.json({ error: "Connecte-toi pour utiliser un code." }, { status: 401 });
 
   // Délai progressif entre deux codes erronés pour un même compte.
   const cleTentative = `code:${compte.id}`;

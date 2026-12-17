@@ -1,5 +1,5 @@
 import { Genre, Program, Session } from "@/types";
-import { AVATAR_OPTIONS, AvatarOption } from "./avatars";
+import { idAvatar, AVATAR_OPTIONS, AvatarOption } from "./avatars";
 import { ExtrasCodes } from "./recompenses";
 import { PARCOURS, libelleNiveau, niveauRequis } from "./parcours";
 import { defisDeLaSemaine, missionDuMois, XP_DEFI, type Defi, type Mission, type Medaille } from "./defis";
@@ -326,7 +326,8 @@ export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = Object.fromEntries(
   })
 );
 
-export function avatarDebloque(id: string, stats: GamiStats): boolean {
+export function avatarDebloque(idBrut: string, stats: GamiStats): boolean {
+  const id = idAvatar(idBrut) ?? idBrut;
   if (stats.avatarsOfferts.has(id)) return true;
   if (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif) return false;
   const d = AVATAR_DEBLOCAGES[id];

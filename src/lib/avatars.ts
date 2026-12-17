@@ -19,19 +19,19 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   { id: "chat", emoji: "🐱", fond: "#ede9fe" },
   { id: "chien", emoji: "🐶", fond: "#ffedd5" },
   { id: "licorne", emoji: "🦄", fond: "#e0e7ff" },
-  { id: "singe", emoji: "🐵", fond: "#ecfccb" },
+  { id: "cactus", emoji: "🌵", fond: "#fce7f3" },
   { id: "hibou", emoji: "🦉", fond: "#e0f2fe" },
   { id: "tortue", emoji: "🐢", fond: "#fef3c7" },
-  { id: "pieuvre", emoji: "🐙", fond: "#cffafe" },
-  { id: "grenouille", emoji: "🐸", fond: "#fce7f3" },
+  { id: "voiture", emoji: "🏎️", fond: "#e0f2fe" },
+  { id: "fusee", emoji: "🚀", fond: "#ede9fe" },
   { id: "pingouin", emoji: "🐧", fond: "#e0f2fe" },
-  { id: "loup", emoji: "🐺", fond: "#ffedd5" },
-  { id: "dauphin", emoji: "🐬", fond: "#fef9c3" },
+  { id: "velo", emoji: "🚲", fond: "#fef3c7" },
+  { id: "eclair", emoji: "⚡", fond: "#e0e7ff" },
   // Exclusifs : uniquement via un code secret
   { id: "renne", emoji: "🦌", fond: "#fee2e2", exclusif: true },
   { id: "dragon", emoji: "🐉", fond: "#ffe4e6", exclusif: true },
   { id: "flamant", emoji: "🦩", fond: "#ccfbf1", exclusif: true, cache: true }, // masqué (grille de 6 × 4), toujours obtenable par code
-  { id: "papillon", emoji: "🦋", fond: "#fef3c7", exclusif: true },
+  { id: "papillon", emoji: "🦋", fond: "#fef3c7", exclusif: true }, // offert en terminant le tutoriel (ou par code)
   { id: "paon", emoji: "🦚", fond: "#f3e8ff", exclusif: true },
   { id: "coeur", emoji: "❤️", fond: "#fce7f3", exclusif: true },
   // Exclusif parrainage : débloqué pour le parrain et l'ami parrainé (3 séances faites)
@@ -42,6 +42,13 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
 
 export const AVATAR_PARRAINAGE_ID = "girafe";
 
+/** Anciens identifiants d'avatars remplacés (v1.6.1) : les profils et codes existants restent valides. */
+export const ANCIENS_AVATARS: Record<string, string> = { singe: "cactus", pieuvre: "voiture", grenouille: "fusee", loup: "velo", dauphin: "eclair" };
+export const idAvatar = (id: string | undefined) => (id && ANCIENS_AVATARS[id]) || id;
+
+export const AVATAR_TUTORIEL = "papillon";
+
 export function getAvatar(id: string | undefined): AvatarOption {
-  return AVATAR_OPTIONS.find((a) => a.id === id) ?? AVATAR_OPTIONS[0];
+  const vrai = idAvatar(id);
+  return AVATAR_OPTIONS.find((a) => a.id === vrai) ?? AVATAR_OPTIONS[0];
 }

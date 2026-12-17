@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 // Appelé par l'app au démarrage et à chaque retour au premier plan : un compte
 // bloqué est déconnecté tout de suite, sans attendre l'expiration de son jeton.
 export async function GET() {
-  const user = await utilisateurCourant();
+  const user = await utilisateurCourant({ inclureBloques: true });
   if (!user) return NextResponse.json({ connecte: false, bloque: false, admin: false });
   const admin = estAdmin(user) && !estBloque(user);
   // Admin : nombre de messages en attente (pastille sur l'onglet Profil).

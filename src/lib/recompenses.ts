@@ -1,5 +1,5 @@
 import { CodeActive } from "@/types";
-import { getAvatar, AVATAR_OPTIONS } from "./avatars";
+import { getAvatar, AVATAR_OPTIONS, idAvatar } from "./avatars";
 import { CADRES, getCadre } from "./cadres";
 import { CATALOGUE } from "./compagnon";
 
@@ -16,7 +16,8 @@ import { CATALOGUE } from "./compagnon";
 export type Recompense = { type: "avatar"; id: string } | { type: "cadre"; id: string } | { type: "objet"; id: string } | { type: "graines"; montant: number } | { type: "xp"; montant: number };
 
 export function parseRecompense(r: string): Recompense | null {
-  const [type, valeur] = r.trim().split(":");
+  const [type, brut] = r.trim().split(":");
+  const valeur = (type === "avatar" ? idAvatar(brut) : brut) ?? "";
   if (type === "avatar" && AVATAR_OPTIONS.some((a) => a.id === valeur)) return { type, id: valeur };
   if (type === "cadre" && CADRES.some((c) => c.id === valeur)) return { type, id: valeur };
   if (type === "objet" && CATALOGUE.some((o) => o.id === valeur)) return { type, id: valeur };

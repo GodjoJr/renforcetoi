@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { utilisateurCourant } from "@/lib/supabase/admin";
+import { adressePushAutorisee } from "@/lib/pushHotes";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
   const a = body.abonnement;
-  if (!a?.endpoint?.startsWith("https://") || !a.keys?.p256dh || !a.keys?.auth) return NextResponse.json({ error: "Abonnement invalide." }, { status: 400 });
+  if (!a?.endpoint || !adressePushAutorisee(a.endpoint) || !a.keys?.p256dh || !a.keys?.auth) return NextResponse.json({ error: "Abonnement invalide." }, { status: 400 });
   const heure = HEURE.test(body.heure ?? "") ? body.heure! : "18:00";
   let fuseau = "Europe/Paris";
   try {

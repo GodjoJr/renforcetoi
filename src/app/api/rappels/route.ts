@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sendNotification, setVapidDetails } from "web-push";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { maintenantDans, messageRappel } from "@/lib/rappels";
+import { adressePushAutorisee } from "@/lib/pushHotes";
 import type { DonneesSynchronisees } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   await Promise.all(
     abonnements.map(async (a) => {
       const local = maintenantDans(a.fuseau);
+      if (!adressePushAutorisee(a.endpoint)) return; // ancienne adresse non conforme : ignorée
       const message = messageRappel(donneesParCompte.get(a.user_id) ?? null, a, local);
       if (!message) return;
       try {

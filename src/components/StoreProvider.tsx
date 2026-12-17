@@ -53,6 +53,9 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
         syncWithAuthUser(session.user.id, prenomCompte);
       } else if (event === "SIGNED_OUT") {
         resetToGuest();
+        // Données d'autres personnes (Club) mises en cache : effacées de l'appareil.
+        localStorage.removeItem("renforcetoi-club");
+        useMessagesAdmin.getState().set(0);
       }
       setAuthChecked(true);
     });
