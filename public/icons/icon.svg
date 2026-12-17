@@ -1,16 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FF6B4A"/>
-      <stop offset="100%" stop-color="#7C3AED"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="110" fill="url(#g)"/>
-  <g fill="none" stroke="#ffffff" stroke-width="34" stroke-linecap="round">
-    <circle cx="150" cy="256" r="34" fill="#ffffff" stroke="none"/>
-    <circle cx="362" cy="256" r="34" fill="#ffffff" stroke="none"/>
-    <line x1="150" y1="256" x2="362" y2="256"/>
-    <rect x="96" y="216" width="40" height="80" rx="16" fill="#ffffff" stroke="none"/>
-    <rect x="376" y="216" width="40" height="80" rx="16" fill="#ffffff" stroke="none"/>
-  </g>
+<rect width="512" height="512" fill="#5AB8F0"/>
+<g transform="translate(92.16,92.16) scale(0.64) matrix(1,0,0,-1,0,512)" fill="none" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+<path transform="translate(234.3994,181.5791)" d="M 0,0 10.174,-11.13 C 55.64,-60.869 119.921,-89.2 187.309,-89.2 h 80.292 c 0,-23.973 -19.467,-43.39 -43.44,-43.33 l -103.569,0.262 c -40.911,0.103 -80.331,15.37 -110.64,42.848 L -186.053,88.273 c -31.334,28.406 -19.016,80.209 21.75,91.471 h 0.001 L -60.719,66.426" stroke="#FFFFFF"/>
+<path transform="translate(66.6313,361.3242)" d="m 0,0 c 7.784,57.392 56.979,101.626 116.505,101.626 l 5.194,-18.943 c 9.987,-36.431 47.793,-57.7 84.114,-47.323 v 0 c 18.395,5.256 37.761,-4.388 44.65,-22.235 l 59.572,-154.326 c 7.992,-20.704 25.025,-36.61 46.226,-43.169 l 21.689,-6.71 c 34.14,-10.561 57.419,-42.129 57.419,-77.865" stroke="#FFFFFF"/>
+<path transform="translate(126.8159,299.2734)" d="m 0,0 c 16.457,15.052 26.779,36.701 26.779,60.76 0,32.885 -19.282,61.265 -47.157,74.453" stroke="#FFFFFF"/>
+<path transform="translate(326.4004,350.3418)" d="M 0,0 -22.254,-10.112" stroke="#FFFFFF"/>
+<path transform="translate(344.7554,300.1279)" d="M 0,0 -22.333,-10.148" stroke="#FFFFFF"/>
+<path transform="translate(362.7729,248.5723)" d="M 0,0 -15.722,-7.144" stroke="#FFFFFF"/>
+<path transform="translate(391.0679,197.0166)" d="M 0,0 C -32.896,-24.84 -69.359,-45.208 -108.485,-60.197" stroke="#FFFFFF"/>
+<path transform="translate(336.8257,166.9185)" d="m 0,0 -91.037,157.145 c -15.768,27.217 -2.976,62.067 26.656,72.621" stroke="#FFFFFF"/>
+<path transform="translate(354.9917,49.311)" d="M 0,0 H -203.322" stroke="#D6EEFF"/>
+<path transform="translate(100.6553,49.311)" d="M 0,0 H -70.056" stroke="#D6EEFF"/>
+<path transform="translate(37.4438,107.9546)" d="M 0,0 H -27.444" stroke="#D6EEFF"/>
+<path transform="translate(148.6558,107.9546)" d="M 0,0 H -63.883" stroke="#D6EEFF"/>
+<path transform="translate(159.3818,166.5981)" d="M 0,0 H -121.938" stroke="#D6EEFF"/>
+</g>
 </svg>
