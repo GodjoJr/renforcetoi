@@ -5,7 +5,8 @@ import { useShallow } from "zustand/react/shallow";
 import { labelObjectif } from "@/lib/programGenerator";
 import SessionCard from "@/components/SessionCard";
 import { Flame, Target, Plus, Snowflake } from "lucide-react";
-import { getAvatar } from "@/lib/avatars";
+import Avatar from "@/components/Avatar";
+import { etatBadges, nombrePaliers } from "@/lib/badges";
 import { useMemo } from "react";
 import { computeStats, defisSemaine, titreNiveau, JALONS } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
@@ -42,11 +43,8 @@ export default function AccueilPage() {
     <main className="px-4 pt-6">
       <header className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link
-            href="/profil"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl ${getAvatar(profile.avatarId).bg}`}
-          >
-            {getAvatar(profile.avatarId).emoji}
+          <Link href="/profil" aria-label="Profil">
+            <Avatar avatarId={profile.avatarId} cadreId={profile.cadreId} taille="sm" />
           </Link>
           <div>
             <p className="text-sm text-neutral-500">Bonjour</p>
@@ -137,7 +135,7 @@ export default function AccueilPage() {
               <p className="text-[11px] text-neutral-500">Record de série</p>
             </div>
             <div className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <p className="text-xl font-bold text-emerald-600">{profile.badges.length}</p>
+              <p className="text-xl font-bold text-emerald-600">{nombrePaliers(etatBadges(programs))}</p>
               <p className="text-[11px] text-neutral-500">Badges obtenus</p>
             </div>
           </section>

@@ -1,0 +1,108 @@
+import type { GamiStats } from "./gamification";
+
+// Cadres décoratifs autour de l'avatar, débloqués comme récompenses.
+// Tous s'obtiennent en moins de 3 mois avec 2 séances par semaine, et peuvent
+// aussi être offerts par code secret (récompense "cadre:<id>").
+
+export interface Cadre {
+  id: string;
+  nom: string;
+  /** Dégradé de l'anneau (CSS background). */
+  anneau?: string;
+  /** Petites décorations réparties autour de l'anneau. */
+  deco?: { emoji: string; nombre: number; arc?: [number, number] };
+  /** Reflet qui tourne lentement (diamant, arc-en-ciel). */
+  brillant?: boolean;
+  label: string; // condition de déblocage affichée
+  test: (s: GamiStats) => boolean;
+}
+
+export const CADRES: Cadre[] = [
+  { id: "aucun", nom: "Sans cadre", label: "Toujours disponible", test: () => true },
+  {
+    id: "bronze",
+    nom: "Bronze",
+    anneau: "conic-gradient(#8c5a2b, #e2a76b, #7a4a22, #d79a5b, #8c5a2b)",
+    label: "Atteindre le niveau 3",
+    test: (s) => s.niveau.niveau >= 3,
+  },
+  {
+    id: "feuilles",
+    nom: "Feuillage",
+    anneau: "conic-gradient(#3f7d3a, #8bc34a, #2e6b2a, #a5d66b, #3f7d3a)",
+    deco: { emoji: "🍃", nombre: 8 },
+    label: "5 séances complétées",
+    test: (s) => s.total >= 5,
+  },
+  {
+    id: "fer",
+    nom: "Fer",
+    anneau: "conic-gradient(#4a4f55, #d9dde2, #5b6168, #eef0f2, #4a4f55)",
+    label: "Atteindre le niveau 6",
+    test: (s) => s.niveau.niveau >= 6,
+  },
+  {
+    id: "flammes",
+    nom: "Flammes",
+    anneau: "conic-gradient(#b91c1c, #f97316, #facc15, #f97316, #b91c1c)",
+    deco: { emoji: "🔥", nombre: 5, arc: [30, 150] },
+    label: "Série de 6 séances",
+    test: (s) => s.streakRecord >= 6,
+  },
+  {
+    id: "coeurs",
+    nom: "Petits cœurs",
+    anneau: "conic-gradient(#f472b6, #fecdd3, #ec4899, #fbcfe8, #f472b6)",
+    deco: { emoji: "❤️", nombre: 8 },
+    label: "2 semaines complètes d'affilée",
+    test: (s) => s.semainesCompletesConsecutivesMax >= 2,
+  },
+  {
+    id: "or",
+    nom: "Or",
+    anneau: "conic-gradient(#b8860b, #fff3b0, #c99a06, #ffe27a, #b8860b)",
+    label: "Atteindre le niveau 10",
+    test: (s) => s.niveau.niveau >= 10,
+  },
+  {
+    id: "arc_en_ciel",
+    nom: "Arc-en-ciel",
+    anneau: "conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #0ea5e9, #6366f1, #a855f7, #ef4444)",
+    brillant: true,
+    label: "4 semaines complètes",
+    test: (s) => s.semainesCompletes >= 4,
+  },
+  {
+    id: "laurier",
+    nom: "Couronne de laurier",
+    anneau: "conic-gradient(#a16207, #fde68a, #a16207)",
+    deco: { emoji: "🌿", nombre: 12, arc: [-50, 230] }, // couronne ouverte en haut
+    label: "16 séances complétées (Ave, César !)",
+    test: (s) => s.total >= 16,
+  },
+  {
+    id: "etoiles",
+    nom: "Étoiles",
+    anneau: "conic-gradient(#1e1b4b, #6366f1, #1e1b4b, #818cf8, #1e1b4b)",
+    deco: { emoji: "⭐", nombre: 6 },
+    label: "Atteindre le niveau 15",
+    test: (s) => s.niveau.niveau >= 15,
+  },
+  {
+    id: "diamant",
+    nom: "Diamant",
+    anneau: "conic-gradient(#7dd3fc, #ffffff, #a78bfa, #e0f2fe, #67e8f9, #ffffff, #7dd3fc)",
+    deco: { emoji: "✨", nombre: 4 },
+    brillant: true,
+    label: "Atteindre le niveau 20",
+    test: (s) => s.niveau.niveau >= 20,
+  },
+];
+
+export function getCadre(id: string | undefined): Cadre {
+  return CADRES.find((c) => c.id === id) ?? CADRES[0];
+}
+
+export function cadreDebloque(c: Cadre, s: GamiStats, offerts?: Set<string>): boolean {
+  return !!offerts?.has(c.id) || c.test(s);
+}

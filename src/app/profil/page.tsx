@@ -14,6 +14,9 @@ import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre, Program } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
 import ThemeToggle from "@/components/ThemeToggle";
+import Avatar from "@/components/Avatar";
+import { CADRES, cadreDebloque } from "@/lib/cadres";
+import { etatBadges, nombrePaliers, COULEUR_PALIER } from "@/lib/badges";
 import IndicateurSync from "@/components/IndicateurSync";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
@@ -23,13 +26,15 @@ export default function ProfilPage() {
   );
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
-  const avatar = getAvatar(profile.avatarId);
   const programmeActif = programs.find((p) => p.statut === "actif");
   const [programmeASupprimer, setProgrammeASupprimer] = useState<Program | null>(null);
   const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
   const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
   const avatars = useMemo(() => avatarsTries(stats), [stats]);
   const nbDebloques = avatars.filter((a) => a.debloque).length;
+  const extras = useMemo(() => extrasDepuisCodes(profile.codesActives), [profile.codesActives]);
+  const badges = useMemo(() => etatBadges(programs), [programs]);
+  const [cadreVerrouille, setCadreVerrouille] = useState<string | null>(null);
   const supabaseActif = Boolean(getSupabaseClient());
   const [estAdmin, setEstAdmin] = useState(false);
   useEffect(() => {
@@ -54,12 +59,8 @@ export default function ProfilPage() {
 
       <section className="mb-6 rounded-2xl bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setChoixAvatarOuvert((v) => !v)}
-            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-2xl ${avatar.bg}`}
-            aria-label="Changer d'avatar"
-          >
-            {avatar.emoji}
+          <button onClick={() => setChoixAvatarOuvert((v) => !v)} className="shrink-0 p-1" aria-label="Changer d'avatar">
+            <Avatar avatarId={profile.avatarId} cadreId={profile.cadreId} taille="md" />
           </button>
           <div>
             <p className="font-semibold">{profile.prenom}</p>
@@ -67,7 +68,7 @@ export default function ProfilPage() {
               Membre depuis {new Date(profile.dateInscription).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
             </p>
             <button onClick={() => setChoixAvatarOuvert((v) => !v)} className="mt-0.5 text-xs font-semibold text-orange-600">
-              Changer d&apos;avatar
+              Changer d&apos;avatar ou de cadre
             </button>
           </div>
         </div>
@@ -105,6 +106,35 @@ export default function ProfilPage() {
             {avatarVerrouille && (
               <p className="mt-3 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-800">
                 🔒 Pour débloquer {getAvatar(avatarVerrouille).emoji} : {AVATAR_DEBLOCAGES[avatarVerrouille]?.label ?? "avatar secret, uniquement avec un code"}
+              </p>
+            )}
+
+            <p className="mb-2 mt-5 text-xs text-neutral-500">
+              Cadres · {CADRES.filter((c) => cadreDebloque(c, stats, extras.cadres)).length}/{CADRES.length} débloqués
+            </p>
+            <div className="grid grid-cols-4 gap-3">
+              {CADRES.map((c) => {
+                const ok = cadreDebloque(c, stats, extras.cadres);
+                const actif = (profile.cadreId ?? "aucun") === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => (ok ? (updateProfile({ cadreId: c.id }), setCadreVerrouille(null)) : setCadreVerrouille(c.id))}
+                    className={`relative flex flex-col items-center gap-1 rounded-xl p-1.5 ${actif ? "bg-orange-50 ring-2 ring-orange-400" : ""}`}
+                    aria-label={ok ? `Cadre ${c.nom}` : `Cadre ${c.nom} (verrouillé)`}
+                  >
+                    <span className={ok ? "" : "opacity-30 grayscale"}>
+                      <Avatar avatarId={profile.avatarId} cadreId={c.id} taille="sm" />
+                    </span>
+                    {!ok && <Lock size={12} className="absolute right-1 top-1 rounded-full bg-white p-0.5 text-neutral-500" />}
+                    <span className="text-[10px] leading-tight text-neutral-600">{c.nom}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {cadreVerrouille && (
+              <p className="mt-3 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-800">
+                🔒 Cadre « {CADRES.find((c) => c.id === cadreVerrouille)?.nom} » : {CADRES.find((c) => c.id === cadreVerrouille)?.label}
               </p>
             )}
           </div>
@@ -168,20 +198,37 @@ export default function ProfilPage() {
 
       <section className="mb-6">
         <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
-          <Award size={16} /> Badges ({profile.badges.length})
+          <Award size={16} /> Badges ({nombrePaliers(badges)}/{badges.length * 3})
         </h2>
-        {profile.badges.length === 0 ? (
-          <p className="text-sm text-neutral-400">Complète des séances pour débloquer tes premiers badges !</p>
-        ) : (
-          <div className="grid grid-cols-4 gap-2">
-            {profile.badges.map((b) => (
+        <div className="grid grid-cols-3 gap-2">
+          {badges.map((b) => {
+            const progres = b.prochainSeuil ? (b.valeur - b.seuilPrecedent) / (b.prochainSeuil - b.seuilPrecedent) : 1;
+            return (
               <div key={b.id} className="flex flex-col items-center rounded-xl bg-white p-2 text-center shadow-sm">
-                <span className="text-2xl">{b.emoji}</span>
-                <span className="mt-1 text-[10px] font-medium leading-tight">{b.nom}</span>
+                <span
+                  className="flex h-12 w-12 items-center justify-center rounded-full p-[3px]"
+                  style={{ background: b.palier ? COULEUR_PALIER[b.palier] : "var(--color-neutral-200)" }}
+                >
+                  <span className={`flex h-full w-full items-center justify-center rounded-full bg-white text-xl ${b.palier ? "" : "opacity-40 grayscale"}`}>
+                    {b.emoji}
+                  </span>
+                </span>
+                <span className="mt-1 text-[11px] font-semibold leading-tight">{b.nom}</span>
+                <span className="text-[10px] capitalize text-neutral-500">{b.palier ?? "à débloquer"}</span>
+                {b.prochainSeuil && (
+                  <>
+                    <span className="mt-1 h-1 w-full overflow-hidden rounded-full bg-neutral-100">
+                      <span className="block h-full rounded-full bg-sky-400" style={{ width: `${Math.round(Math.min(1, progres) * 100)}%` }} />
+                    </span>
+                    <span className="mt-0.5 text-[9px] leading-tight text-neutral-400">
+                      {b.valeur}/{b.prochainSeuil} {b.unite}
+                    </span>
+                  </>
+                )}
               </div>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </section>
 
       <ThemeToggle />

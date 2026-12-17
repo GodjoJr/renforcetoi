@@ -12,6 +12,8 @@ import clsx from "clsx";
 import Confettis, { feedbackValidation } from "@/components/Confettis";
 import { computeStats, celebrations, Celebration, titreNiveau } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
+import { etatBadges } from "@/lib/badges";
+import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { LIBELLE_AJUSTEMENT } from "@/lib/ajustementSeance";
 
 function Slider({ label, value, onChange, bornes }: { label: string; value: number; onChange: (v: number) => void; bornes?: [string, string] }) {
@@ -97,14 +99,27 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
   function terminer() {
     const genre = useStore.getState().profile.genre;
     const extras = extrasDepuisCodes(useStore.getState().profile.codesActives);
-    const avant = computeStats(useStore.getState().programs, extras);
+    const programsAvant = useStore.getState().programs;
+    const avant = computeStats(programsAvant, extras);
+    const badgesAvant = etatBadges(programsAvant);
     completeSession(session!.id, apres);
     const apresStats = computeStats(useStore.getState().programs, extras);
     feedbackValidation();
     setBravo({
       xp: apresStats.xp - avant.xp,
       niveau: `Niveau ${apresStats.niveau.niveau} · ${titreNiveau(apresStats.niveau.niveau, genre)}`,
-      messages: celebrations(avant, apresStats, genre),
+      messages: [
+        ...celebrations(avant, apresStats, genre),
+        // Nouveaux paliers de badges (fentes, gainage…)
+        ...etatBadges(useStore.getState().programs)
+          .filter((b, i) => b.palier && b.palier !== badgesAvant[i].palier)
+          .map((b) => ({ emoji: b.emoji, texte: `Badge ${b.nom} : palier ${b.palier} !` })),
+        // Nouveaux cadres d'avatar
+        ...CADRES.filter((c) => !cadreDebloque(c, avant, extras.cadres) && cadreDebloque(c, apresStats, extras.cadres)).map((c) => ({
+          emoji: "🖼️",
+          texte: `Nouveau cadre d'avatar : ${c.nom}`,
+        })),
+      ],
     });
   }
 
