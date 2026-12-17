@@ -403,44 +403,66 @@ export function labelObjectif(o: Objectif): string {
   return { "5km": "5 km", "10km": "10 km", semi: "Semi-marathon", marathon: "Marathon" }[o];
 }
 
-// Adapte la prochaine séance non commencée en fonction des feedbacks récents.
-// Règle simple : si fatigue/courbatures élevées ou difficulté ressentie trop forte sur les
-// dernières séances, on réduit légèrement le volume (séries/charge) de la prochaine séance.
+// Adapte la prochaine séance à faire (même déplacée) d'après les 3 derniers ressentis :
+//  - fatigue / difficulté / douleur élevées → 2 répétitions (ou 5 s) de moins ;
+//  - séances bien maîtrisées → 2 de plus ;
+//  - douleur à 4/5 ou en hausse → sauts retirés et une série de moins.
 export function adapterProchaineSeance(program: Program): Program {
-  const completed = program.sessions.filter((s) => s.status === "faite" && s.feedbackApres);
-  const recent = completed.slice(-3);
+  const parDate = (a: Session, b: Session) => (a.dateRealisation ?? a.date).localeCompare(b.dateRealisation ?? b.date);
+  const recent = program.sessions.filter((s) => s.status === "faite" && s.feedbackApres).sort(parDate).slice(-3);
   if (recent.length === 0) return program;
 
-  const avgDifficulte = recent.reduce((t, s) => t + (s.feedbackApres?.difficulte ?? 3), 0) / recent.length;
-  const avgDouleur = recent.reduce((t, s) => t + (s.feedbackApres?.douleur ?? 1), 0) / recent.length;
-  const avgFatigueAvant = recent.reduce((t, s) => t + (s.feedbackAvant?.fatigue ?? 2), 0) / recent.length;
+  const moyenne = (f: (s: Session) => number) => recent.reduce((t, s) => t + f(s), 0) / recent.length;
+  const avgDifficulte = moyenne((s) => s.feedbackApres?.difficulte ?? 3);
+  const avgDouleur = moyenne((s) => s.feedbackApres?.douleur ?? 1);
+  const avgFatigueAvant = moyenne((s) => s.feedbackAvant?.fatigue ?? 2);
 
-  const shouldReduce = avgDifficulte >= 4.3 || avgDouleur >= 3.5 || avgFatigueAvant >= 4;
-  const shouldIncrease = avgDifficulte <= 2.2 && avgDouleur <= 1.5 && avgFatigueAvant <= 2.5;
+  const douleurs = recent.map((s) => s.feedbackApres!.douleur);
+  const derniere = douleurs[douleurs.length - 1];
+  const douleurEnHausse = douleurs.length >= 2 && douleurs.every((d, i) => i === 0 || d >= douleurs[i - 1]) && derniere > douleurs[0] && derniere >= 3;
+  const alerteDouleur = derniere >= 4 || douleurEnHausse;
 
-  const next = program.sessions.find((s) => s.status === "a_venir");
-  if (!next) return program;
+  const shouldReduce = avgDifficulte >= 4.3 || avgDouleur >= 3.5 || avgFatigueAvant >= 4 || alerteDouleur;
+  const shouldIncrease = !shouldReduce && avgDifficulte <= 2.2 && avgDouleur <= 1.5 && avgFatigueAvant <= 2.5;
 
-  if (!shouldReduce && !shouldIncrease) return program;
+  // Prochaine séance à faire, y compris déplacée, pas encore commencée.
+  const next = program.sessions
+    .filter((s) => (s.status === "a_venir" || s.status === "deplacee") && !s.feedbackAvant)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next || (!shouldReduce && !shouldIncrease)) return program;
+
+  const notes: string[] = [];
+  let exercises = next.exercises;
+  if (alerteDouleur) {
+    const sansSauts = exercises.filter((se) => EXERCISES.find((e) => e.id === se.exerciseId)?.role !== "pliometrie");
+    if (sansSauts.length >= 2) exercises = sansSauts;
+    exercises = exercises.map((se) => ({ ...se, series: se.series.slice(0, Math.max(1, se.series.length - 1)) }));
+    notes.push("Douleur élevée ou en hausse : sauts retirés et une série de moins. Si la douleur persiste, consulte un professionnel de santé.");
+  } else notes.push(shouldReduce ? "Volume légèrement réduit : fatigue ou difficulté élevée sur les dernières séances." : "Volume légèrement augmenté : les dernières séances semblaient bien maîtrisées.");
 
   const adjust = shouldReduce ? -1 : 1;
-  const updatedSessions = program.sessions.map((s) => {
-    if (s.id !== next.id) return s;
-    return {
-      ...s,
-      exercises: s.exercises.map((se) => ({
-        ...se,
-        series: se.series.map((set) => ({
-          ...set,
-          repetitions: set.repetitions ? Math.max(6, set.repetitions + adjust * 2) : set.repetitions,
-          dureeSecondes: set.dureeSecondes ? Math.max(15, set.dureeSecondes + adjust * 5) : set.dureeSecondes,
-        })),
-      })),
-      notesAdaptation: shouldReduce
-        ? "Volume légèrement réduit suite à une fatigue/difficulté élevée sur les dernières séances."
-        : "Volume légèrement augmenté : les dernières séances semblaient bien maîtrisées.",
-    } as Session & { notesAdaptation?: string };
-  });
+  exercises = exercises.map((se) => ({
+    ...se,
+    series: se.series.map((set) => ({
+      ...set,
+      repetitions: set.repetitions ? Math.max(6, set.repetitions + adjust * 2) : set.repetitions,
+      dureeSecondes: set.dureeSecondes ? Math.max(15, set.dureeSecondes + adjust * 5) : set.dureeSecondes,
+    })),
+  }));
 
-  return { ...program, sessions: updatedSessions };
+  const echauffement = echauffementPour(program.dureeMaxMinutes ?? DUREE_MAX_DEFAUT);
+  return {
+    ...program,
+    sessions: program.sessions.map((s) =>
+      s.id === next.id
+        ? {
+            ...s,
+            exercises,
+            dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffement),
+            typesPrincipaux: Array.from(new Set(exercises.map((se) => EXERCISES.find((e) => e.id === se.exerciseId)!.type))),
+            notesAdaptation: notes.join(" "),
+          }
+        : s
+    ),
+  };
 }

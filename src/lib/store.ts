@@ -11,9 +11,9 @@ import {
   UserProfile,
 } from "@/types";
 import { generateProgram, adapterProchaineSeance, changerDureeMax } from "./programGenerator";
-import { todayISO } from "./gamification";
+import { todayISO, parseISO } from "./gamification";
 import { echanger, passerRetard, replanifier } from "./replanification";
-import { ajusterSeance } from "./ajustementSeance";
+import { ajusterSeance, ContexteSeance } from "./ajustementSeance";
 
 /** Données synchronisées avec Supabase (voir src/lib/sync.ts). */
 export type DonneesSynchronisees = Pick<AppState, "profile" | "programs" | "programActifId">;
@@ -44,6 +44,29 @@ interface Store extends AppState {
   updateProfile: (patch: Partial<UserProfile>) => void;
   syncWithAuthUser: (userId: string, prenom?: string) => void;
   resetToGuest: () => void;
+}
+
+// Contexte d'une séance au moment de la démarrer : temps de récupération depuis
+// la dernière séance faite et séances manquées depuis.
+function contexteSeance(programs: Program[], programme: Program, seance: Session): ContexteSeance {
+  const aujourdhui = todayISO();
+  const faites = programs
+    .flatMap((p) => p.sessions)
+    .filter((s) => s.status === "faite" && s.id !== seance.id)
+    .map((s) => s.dateRealisation ?? s.date)
+    .sort();
+  const derniere = faites[faites.length - 1] ?? null;
+  const jours = derniere ? Math.round((parseISO(aujourdhui).getTime() - parseISO(derniere).getTime()) / 86400000) : null;
+  const seancesManquees = derniere
+    ? programme.sessions.filter(
+        (s) =>
+          s.id !== seance.id &&
+          s.date > derniere &&
+          s.date <= aujourdhui &&
+          (s.status === "manquee" || ((s.status === "a_venir" || s.status === "deplacee") && s.date < aujourdhui))
+      ).length
+    : 0;
+  return { joursDepuisDerniere: jours, seancesManquees };
 }
 
 function defaultProfile(): UserProfile {
@@ -200,7 +223,7 @@ export const useStore = create<Store>()(
               if (s.id !== sessionId) return s;
               const exercisesPrevus = s.exercisesPrevus ?? s.exercises;
               const dureePrevueMinutes = s.dureePrevueMinutes ?? s.dureeEstimeeMinutes;
-              const r = ajusterSeance(exercisesPrevus, dureePrevueMinutes, feedback);
+              const r = ajusterSeance(exercisesPrevus, dureePrevueMinutes, feedback, contexteSeance(state.programs, p, s));
               return {
                 ...s,
                 feedbackAvant: feedback,

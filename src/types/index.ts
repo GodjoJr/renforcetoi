@@ -104,6 +104,7 @@ export interface Session {
   feedbackApres?: FeedbackApres;
   dateInitiale?: string; // si déplacée, conserve la date d'origine
   dateRealisation?: string;
+  notesAdaptation?: string; // ajustement automatique décidé après la séance précédente
   // Ajustement selon le ressenti d'avant séance : la version prévue est conservée
   // pour pouvoir y revenir ou recalculer si le ressenti est saisi à nouveau.
   exercisesPrevus?: SessionExercise[];

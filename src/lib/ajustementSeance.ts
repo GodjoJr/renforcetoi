@@ -32,10 +32,19 @@ function estimerSecondes(exs: SessionExercise[]): number {
   return exs.reduce((t, e) => t + e.series.reduce((u, s) => u + secondesSerie(s), 0), 0);
 }
 
+/** Contexte entre les séances, calculé au moment de démarrer. */
+export interface ContexteSeance {
+  /** Jours depuis la dernière séance faite (null : aucune séance avant). */
+  joursDepuisDerniere: number | null;
+  /** Séances manquées ou sautées depuis la dernière séance faite. */
+  seancesManquees: number;
+}
+
 export function ajusterSeance(
   exercisesPrevus: SessionExercise[],
   dureePrevue: number,
-  f: FeedbackAvant
+  f: FeedbackAvant,
+  contexte: ContexteSeance = { joursDepuisDerniere: null, seancesManquees: 0 }
 ): { exercises: SessionExercise[]; dureeEstimeeMinutes: number; ajustement: AjustementJour } {
   const forme = formeDuJour(f);
   const messages: string[] = [];
@@ -45,13 +54,30 @@ export function ajusterSeance(
   else if (forme <= -0.15) niveau = "legere";
   else if (forme >= 0.5 && f.fatigue <= 2 && f.courbatures <= 2) niveau = "boostee";
 
-  const facteur = { allegee: 0.7, legere: 0.85, normale: 1, boostee: 1.1 }[niveau];
+  // Moins de 48 h depuis la dernière séance : les muscles n'ont pas fini de récupérer.
+  const recuperationCourte = contexte.joursDepuisDerniere !== null && contexte.joursDepuisDerniere < 2;
+  // Plusieurs séances manquées : on revient au palier précédent (~ -15 % de volume)
+  // au lieu d'enchaîner directement sur le palier prévu, plus difficile.
+  const reprise = contexte.seancesManquees >= 2;
+  if (niveau === "boostee" && (recuperationCourte || reprise)) niveau = "normale";
+
+  let facteur = { allegee: 0.7, legere: 0.85, normale: 1, boostee: 1.1 }[niveau];
+  if (reprise) facteur *= 0.85;
   const reposEnPlus = { allegee: 10, legere: 0, normale: 0, boostee: 0 }[niveau];
-  const serieEnMoins = niveau === "allegee";
+  const serieEnMoins = niveau === "allegee" || recuperationCourte;
 
   if (niveau === "allegee") messages.push("Répétitions et durées réduites d'environ 30 %, une série de moins par exercice et plus de récupération.");
   if (niveau === "legere") messages.push("Répétitions et durées réduites d'environ 15 %.");
   if (niveau === "boostee") messages.push("Tu es en forme : répétitions et durées augmentées d'environ 10 %.");
+  if (recuperationCourte && niveau !== "allegee")
+    messages.push(
+      contexte.joursDepuisDerniere === 0
+        ? "Tu as déjà fait une séance aujourd'hui : une série de moins par exercice."
+        : "Ta dernière séance date d'hier : une série de moins par exercice pour laisser récupérer tes muscles."
+    );
+  if (reprise)
+    messages.push(`Reprise après ${contexte.seancesManquees} séances manquées : volume ramené au palier précédent (environ 15 % de moins).`);
+  if ((recuperationCourte || reprise) && niveau === "normale") niveau = "legere";
 
   // Courbatures fortes : on évite les impacts (pliométrie) qui sollicitent des muscles déjà endommagés.
   const sansImpact = f.courbatures >= 4;

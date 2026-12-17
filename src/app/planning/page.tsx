@@ -44,6 +44,7 @@ export default function PlanningPage() {
   }, [sessions]);
 
   const today = todayISO();
+  const typesPresents = useMemo(() => new Set(sessions.flatMap((s) => s.typesPrincipaux)), [sessions]);
   const finSemaine = addDays(weekStart(today), 6);
   const groupes = useMemo(() => {
     const aFaire = sessions.filter((s) => s.status === "a_venir" || s.status === "deplacee");
@@ -193,7 +194,7 @@ export default function PlanningPage() {
               const sessionsJour = sessionsParDate.get(dateIso) ?? [];
               const estAujourdhui = dateIso === today;
               const typesJour = sessionsJour.flatMap((s) => s.typesPrincipaux);
-              const typesUniques = Array.from(new Set(typesJour)).slice(0, 3);
+              const typesUniques = Array.from(new Set(typesJour)); // toutes les catégories du jour (la mobilité, en fin de séance, était coupée avant)
               const sessionFaite = sessionsJour.some((s) => s.status === "faite");
               const enRetard = sessionsJour.some((s) => (s.status === "a_venir" || s.status === "deplacee") && s.date < today);
               return (
@@ -207,7 +208,7 @@ export default function PlanningPage() {
                 >
                   <span className={clsx(sessionFaite && "text-neutral-400 line-through")}>{i + 1}</span>
                   {typesUniques.length > 0 && (
-                    <div className="flex w-full gap-0.5 px-1">
+                    <div className="flex w-full gap-px px-1">
                       {typesUniques.map((t) => (
                         <span
                           key={t}
@@ -221,7 +222,8 @@ export default function PlanningPage() {
             })}
           </div>
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
-            {(Object.keys(EXERCISE_TYPE_LABELS) as ExerciseType[]).map((t) => (
+            {/* Légende limitée aux catégories réellement présentes dans le programme */}
+            {(Object.keys(EXERCISE_TYPE_LABELS) as ExerciseType[]).filter((t) => typesPresents.has(t)).map((t) => (
               <div key={t} className="flex items-center gap-1 text-[10px] text-neutral-500">
                 <span className={clsx("h-1 w-3 rounded-full", EXERCISE_TYPE_COLORS[t].dot)} />
                 {EXERCISE_TYPE_LABELS[t]}

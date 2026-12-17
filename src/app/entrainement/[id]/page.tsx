@@ -7,7 +7,8 @@ import { getExercise } from "@/lib/exerciseLibrary";
 import ExerciseTypeBadge from "@/components/ExerciseTypeBadge";
 import { formatDateLong } from "@/lib/utils";
 import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
-import { ChevronLeft, Clock, Play, CalendarClock } from "lucide-react";
+import { ChevronLeft, Clock, Play, CalendarClock, Check } from "lucide-react";
+import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
 import clsx from "clsx";
 import Confettis, { feedbackValidation } from "@/components/Confettis";
 import { computeStats, celebrations, Celebration, titreNiveau } from "@/lib/gamification";
@@ -50,6 +51,16 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
   const session = useMemo(() => programs.flatMap((p) => p.sessions).find((s) => s.id === id), [programs, id]);
 
   const [etape, setEtape] = useState<"avant" | "en_cours" | "apres">(session?.feedbackAvant ? "en_cours" : "avant");
+  const minuteur = useMinuteur();
+  // Séries cochées pendant la séance (aide au suivi, non enregistré).
+  const [seriesFaites, setSeriesFaites] = useState<Set<string>>(() => new Set());
+  const basculerSerie = (id: string, faite: boolean) =>
+    setSeriesFaites((prev) => {
+      const n = new Set(prev);
+      if (faite) n.add(id);
+      else n.delete(id);
+      return n;
+    });
   const [avant, setAvant] = useState<FeedbackAvant>({ sommeil: 5, motivation: 5, fatigue: 1, courbatures: 1 });
   const [apres, setApres] = useState<FeedbackApres>({ difficulte: 3, satisfaction: 3, douleur: 1, performance: "comme_prevu" });
   const [nouvelleDate, setNouvelleDate] = useState(session?.date ?? "");
@@ -131,7 +142,7 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
   }
 
   return (
-    <main className="px-4 pt-6">
+    <main className={clsx("px-4 pt-6", etape === "en_cours" && !dejaFaite && "pb-32")}>
       <button onClick={() => router.back()} className="mb-4 flex items-center gap-1 text-sm text-neutral-500">
         <ChevronLeft size={16} /> Retour
       </button>
@@ -175,6 +186,9 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
         </section>
       ) : etape === "avant" ? (
         <section className="mt-6">
+          {session.notesAdaptation && (
+            <p className="mb-4 rounded-xl bg-sky-50 p-3 text-xs text-sky-800">🔄 {session.notesAdaptation}</p>
+          )}
           <h2 className="mb-3 font-semibold">Avant la séance, comment te sens-tu ?</h2>
           <Slider label="Qualité du sommeil" bornes={["très mauvaise", "excellente"]} value={avant.sommeil} onChange={(v) => setAvant({ ...avant, sommeil: v })} />
           <Slider label="Motivation" bornes={["aucune", "à fond"]} value={avant.motivation} onChange={(v) => setAvant({ ...avant, motivation: v })} />
@@ -241,6 +255,7 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="text-neutral-400">
+                        <th className="w-10 pb-1" aria-label="Lancer la série" />
                         <th className="pb-1">Série</th>
                         <th className="pb-1">Répétitions / Durée</th>
                         <th className="pb-1">Charge</th>
@@ -249,7 +264,35 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
                     </thead>
                     <tbody>
                       {se.series.map((set, idx) => (
-                        <tr key={set.id} className="border-t border-neutral-100">
+                        <tr key={set.id} className={clsx("border-t border-neutral-100", seriesFaites.has(set.id) && "text-neutral-400 line-through")}>
+                          <td className="py-1">
+                            {seriesFaites.has(set.id) ? (
+                              <button
+                                onClick={() => basculerSerie(set.id, false)}
+                                className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"
+                                aria-label="Marquer la série comme non faite"
+                              >
+                                <Check size={16} />
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  basculerSerie(set.id, true);
+                                  const derniere = idx === se.series.length - 1;
+                                  const repos = { type: "repos" as const, label: derniere ? "Repos avant l'exercice suivant" : `Repos · ${ex.nom}, série ${idx + 2}`, secondes: set.reposSecondes };
+                                  minuteur.lancer(
+                                    set.dureeSecondes
+                                      ? [{ type: "effort", label: `${ex.nom} · série ${idx + 1}`, secondes: set.dureeSecondes }, repos]
+                                      : [repos]
+                                  );
+                                }}
+                                className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-orange-700"
+                                aria-label={set.dureeSecondes ? "Lancer le chrono de la série" : "Série faite, lancer le repos"}
+                              >
+                                {set.dureeSecondes ? <Play size={14} /> : <Check size={14} />}
+                              </button>
+                            )}
+                          </td>
                           <td className="py-1.5">{idx + 1}</td>
                           <td className="py-1.5">{set.repetitions ? `${set.repetitions} reps` : `${set.dureeSecondes}s`}</td>
                           <td className="py-1.5">{set.charge ?? "-"}</td>
@@ -302,6 +345,7 @@ export default function SeanceDetailPage({ params }: { params: Promise<{ id: str
           </button>
         </section>
       )}
+      {etape === "en_cours" && !dejaFaite && <BarreMinuteur m={minuteur} />}
     </main>
   );
 }
