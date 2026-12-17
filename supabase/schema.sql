@@ -110,3 +110,22 @@ create table if not exists codes_utilises (
   primary key (code, user_id)
 );
 alter table codes_utilises enable row level security;
+
+-- ---------------------------------------------------------------------
+-- Administrateurs (page /admin de l'application)
+-- Le rôle est stocké dans app_metadata, que seuls la base et la clé de
+-- service peuvent modifier : il ne s'attribue QUE par SQL.
+--
+-- Donner le rôle admin (remplacer l'email) :
+--   update auth.users
+--   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'
+--   where email = 'ton.email@exemple.fr';
+--
+-- Retirer le rôle admin :
+--   update auth.users
+--   set raw_app_meta_data = raw_app_meta_data - 'role'
+--   where email = 'ton.email@exemple.fr';
+--
+-- Le changement est pris en compte à la prochaine connexion (ou au prochain
+-- renouvellement de session, au plus une heure).
+-- ---------------------------------------------------------------------

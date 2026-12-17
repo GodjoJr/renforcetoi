@@ -19,7 +19,9 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
-  const [erreur, setErreur] = useState("");
+  const [erreur, setErreur] = useState(
+    searchParams.get("bloque") ? "Ton compte a été bloqué. Contacte l'administrateur de l'application." : ""
+  );
   const [chargement, setChargement] = useState(false);
 
   if (!supabase) {
@@ -43,6 +45,10 @@ function LoginForm() {
     setChargement(true);
     const { data, error } = await supabase!.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setChargement(false);
+    if (error && /banned/i.test(error.message)) {
+      setErreur("Ton compte a été bloqué. Contacte l'administrateur de l'application.");
+      return;
+    }
     if (error || !data.user) {
       setErreur("Email ou mot de passe incorrect.");
       return;

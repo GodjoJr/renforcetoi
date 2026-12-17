@@ -139,3 +139,9 @@ convert -background "#FF6B4A" icon.svg -resize 180x180 apple-touch-icon.png
 2. Recommandé — dans *Authentication → Email Templates → Reset Password*, remplacez le lien par :
    `<a href="{{ .SiteURL }}/reinitialiser?token_hash={{ .TokenHash }}&type=recovery">Choisir un nouveau mot de passe</a>`
    Ce format fonctionne quel que soit le navigateur qui ouvre le lien (utile sur iPhone, où le lien s'ouvre dans Safari et non dans l'app installée). Avec le modèle par défaut, le lien doit être ouvert dans le navigateur où la demande a été faite.
+
+## Administration
+- Page `/admin` (lien « Administration » dans le Profil, visible uniquement pour les admins) : liste des comptes, blocage/déblocage, suppression, envoi d'un email de réinitialisation du mot de passe.
+- Le rôle admin ne s'attribue que par SQL (voir la fin de `supabase/schema.sql`), puis en se déconnectant/reconnectant.
+- Un compte bloqué ne peut plus se connecter ; s'il était connecté, il est déconnecté dès qu'il ouvre ou revient sur l'app.
+- Un admin ne peut ni se bloquer ni se supprimer, et les comptes admin ne peuvent pas être bloqués ou supprimés depuis l'interface.

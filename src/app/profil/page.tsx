@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
@@ -8,7 +8,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
 import { AVATAR_OPTIONS, getAvatar } from "@/lib/avatars";
 import Link from "next/link";
-import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound } from "lucide-react";
+import { Bell, Plus, Award, Dumbbell, LogOut, Lock, UserRound, Shield } from "lucide-react";
 import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamification";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre } from "@/types";
@@ -29,6 +29,14 @@ export default function ProfilPage() {
   const avatars = useMemo(() => avatarsTries(stats), [stats]);
   const nbDebloques = avatars.filter((a) => a.debloque).length;
   const supabaseActif = Boolean(getSupabaseClient());
+  const [estAdmin, setEstAdmin] = useState(false);
+  useEffect(() => {
+    if (!supabaseActif) return;
+    fetch("/api/compte/statut", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setEstAdmin(!!d?.admin))
+      .catch(() => {});
+  }, [supabaseActif]);
 
   async function handleDeconnexion() {
     const supabase = getSupabaseClient();
@@ -235,6 +243,12 @@ export default function ProfilPage() {
           />
         </label>
       </section>
+
+      {estAdmin && (
+        <Link href="/admin" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white">
+          <Shield size={16} /> Administration
+        </Link>
+      )}
 
       {supabaseActif && (
         <div className="mt-6">

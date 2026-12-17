@@ -54,6 +54,30 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     return () => subscription.subscription.unsubscribe();
   }, [syncWithAuthUser, resetToGuest]);
 
+  // Compte bloqué par un admin : vérifié au démarrage et à chaque retour au
+  // premier plan (le jeton local resterait sinon valide jusqu'à une heure).
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !connecte || !authChecked) return;
+    const verifier = async () => {
+      try {
+        const res = await fetch("/api/compte/statut", { cache: "no-store" });
+        if (!res.ok) return;
+        const { bloque } = await res.json();
+        if (bloque) {
+          await supabase.auth.signOut({ scope: "local" });
+          naviguerEnRechargeant("/login?bloque=1");
+        }
+      } catch {
+        // hors ligne : on réessaiera au prochain retour au premier plan
+      }
+    };
+    verifier();
+    const onVisible = () => document.visibilityState === "visible" && verifier();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [connecte, authChecked]);
+
   const redirection = authChecked && !connecte && !pagePublique;
   useEffect(() => {
     if (redirection) naviguerEnRechargeant(`/login?next=${encodeURIComponent(pathname)}`);
