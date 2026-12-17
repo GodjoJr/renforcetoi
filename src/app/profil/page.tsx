@@ -28,15 +28,24 @@ export default function ProfilPage() {
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
   const programmeActif = programs.find((p) => p.statut === "actif");
   const [programmeASupprimer, setProgrammeASupprimer] = useState<Program | null>(null);
-  const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
   const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
+  const [estAdmin, setEstAdmin] = useState(false);
+  // Comptes admin : tous les avatars et cadres sont débloqués (cosmétique uniquement ;
+  // l'XP, les niveaux et les badges restent ceux réellement gagnés).
+  const extras = useMemo(() => {
+    const e = extrasDepuisCodes(profile.codesActives);
+    if (estAdmin) {
+      AVATAR_OPTIONS.forEach((a) => e.avatars.add(a.id));
+      CADRES.forEach((c) => e.cadres.add(c.id));
+    }
+    return e;
+  }, [profile.codesActives, estAdmin]);
+  const stats = useMemo(() => computeStats(programs, extras), [programs, extras]);
   const avatars = useMemo(() => avatarsTries(stats), [stats]);
   const nbDebloques = avatars.filter((a) => a.debloque).length;
-  const extras = useMemo(() => extrasDepuisCodes(profile.codesActives), [profile.codesActives]);
   const badges = useMemo(() => etatBadges(programs), [programs]);
   const [cadreVerrouille, setCadreVerrouille] = useState<string | null>(null);
   const supabaseActif = Boolean(getSupabaseClient());
-  const [estAdmin, setEstAdmin] = useState(false);
   useEffect(() => {
     if (!supabaseActif) return;
     fetch("/api/compte/statut", { cache: "no-store" })
