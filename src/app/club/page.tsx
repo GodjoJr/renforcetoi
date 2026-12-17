@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Gift, Share2, UserPlus, WifiOff, X } from "lucide-react";
 import clsx from "clsx";
 import Avatar from "@/components/Avatar";
+import { useVoirPlus } from "@/components/VoirPlus";
 import { useStore } from "@/lib/store";
 import { REACTIONS, type Evenement, type Membre } from "@/lib/club";
 import { TITRES_POSSIBLES } from "@/lib/titres";
@@ -117,6 +118,11 @@ export default function ClubPage() {
     }
   }
 
+  // Fil filtré (réglage du Profil) puis paginé : 15 événements à la fois.
+  const membresVisibles = (club?.membres ?? []).filter((m) => !(masquer && m.fictif));
+  const filtres = (club?.evenements ?? []).filter((e) => membresVisibles.some((m) => m.id === e.membreId));
+  const page = useVoirPlus(filtres, 15);
+
   if (!club)
     return (
       <div className="mx-auto max-w-md px-4 pt-6">
@@ -128,8 +134,7 @@ export default function ClubPage() {
   // Réglage du Profil : personnages fictifs visibles ou non.
   const membres = club.membres.filter((m) => !(masquer && m.fictif));
   const membre = (id: string) => membres.find((m) => m.id === id);
-  const evenements = club.evenements
-    .filter((e) => membre(e.membreId))
+  const evenements = page.visibles
     .map((e) => ({
       ...e,
       reactions: e.reactions
@@ -261,6 +266,7 @@ export default function ClubPage() {
             </div>
           </div>
         ))}
+        {page.bouton}
       </section>
 
       {/* 3. Amis : code + ajout, réunis */}

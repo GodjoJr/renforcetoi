@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { catalogueRecompenses, libelleRecompense, normaliserCode, FORMAT_CODE } from "@/lib/recompenses";
 import { Gift, Plus, Search, Trash2, X } from "lucide-react";
 import clsx from "clsx";
+import { useVoirPlus } from "@/components/VoirPlus";
 
 interface CodeAdmin {
   code: string;
@@ -18,6 +19,7 @@ const emojiDe = (valeur: string) => CATALOGUE.find((e) => e.valeur === valeur)?.
 /** Gestion des codes secrets depuis la page admin. */
 export default function AdminCodes() {
   const [codes, setCodes] = useState<CodeAdmin[] | null>(null);
+  const pageCodes = useVoirPlus(codes ?? [], 10);
   const [erreurListe, setErreurListe] = useState("");
   const [code, setCode] = useState("");
   const [choix, setChoix] = useState<string[]>([]);
@@ -188,7 +190,7 @@ export default function AdminCodes() {
       {erreurListe && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{erreurListe}</p>}
       <ul className="mt-3 space-y-2">
         {codes?.length === 0 && <li className="text-sm text-neutral-400">Aucun code pour l&apos;instant.</li>}
-        {codes?.map((c) => (
+        {pageCodes.visibles.map((c) => (
           <li key={c.code} className={clsx("rounded-xl p-3 shadow-sm", c.actif ? "bg-white" : "bg-neutral-100")}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -219,6 +221,7 @@ export default function AdminCodes() {
           </li>
         ))}
       </ul>
+      {pageCodes.bouton}
       <p className="mt-2 text-[11px] text-neutral-400">
         Supprimer ou désactiver un code empêche de nouvelles utilisations ; les comptes qui l&apos;ont déjà utilisé gardent leurs récompenses.
       </p>

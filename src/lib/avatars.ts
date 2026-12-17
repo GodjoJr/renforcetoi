@@ -30,7 +30,7 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   // Exclusifs : uniquement via un code secret
   { id: "renne", emoji: "🦌", fond: "#fee2e2", exclusif: true },
   { id: "dragon", emoji: "🐉", fond: "#ffe4e6", exclusif: true },
-  { id: "flamant", emoji: "🦩", fond: "#ccfbf1", exclusif: true },
+  { id: "flamant", emoji: "🦩", fond: "#ccfbf1", exclusif: true, cache: true }, // masqué (grille de 6 × 4), toujours obtenable par code
   { id: "papillon", emoji: "🦋", fond: "#fef3c7", exclusif: true },
   { id: "paon", emoji: "🦚", fond: "#f3e8ff", exclusif: true },
   { id: "coeur", emoji: "❤️", fond: "#fce7f3", exclusif: true },

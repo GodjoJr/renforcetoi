@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useVoirPlus } from "@/components/VoirPlus";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
@@ -15,7 +16,7 @@ import { addDays, todayISO, toISO, weekStart } from "@/lib/gamification";
 import { EXERCISE_TYPE_COLORS, EXERCISE_TYPE_LABELS, ExerciseType } from "@/types";
 import { JOURS_SEMAINE_COURT } from "@/lib/utils";
 import clsx from "clsx";
-import { List, CalendarDays, Plus, ChevronLeft, ChevronRight, ChevronDown, ArrowLeftRight } from "lucide-react";
+import { List, CalendarDays, Plus, ChevronLeft, ChevronRight, ArrowLeftRight, History } from "lucide-react";
 
 function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -26,11 +27,14 @@ function daysInMonth(d: Date) {
 
 export default function PlanningPage() {
   const { programs, swapSessions } = useStore(useShallow((s) => ({ programs: s.programs, swapSessions: s.swapSessions })));
-  const [vue, setVue] = useState<"calendrier" | "liste">("liste");
+  const [vue, setVue] = useState<"calendrier" | "liste" | "historique">("liste");
+  // Lien direct vers l'historique (/planning?vue=historique).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("vue") === "historique") setVue("historique");
+  }, []);
   const [moisCourant, setMoisCourant] = useState(() => startOfMonth(new Date()));
   const [actionsPour, setActionsPour] = useState<Session | null>(null);
   const [echangeDepuis, setEchangeDepuis] = useState<Session | null>(null);
-  const [voirTerminees, setVoirTerminees] = useState(false);
 
   const programmeActif = programs.find((p) => p.statut === "actif");
   const sessions = useMemo(
@@ -59,6 +63,10 @@ export default function PlanningPage() {
       terminees: sessions.filter((s) => s.status === "faite" || s.status === "manquee").reverse(),
     };
   }, [sessions, today, finSemaine]);
+  const aVenir = useVoirPlus(groupes.plusTard, 10);
+  // Calendrier : un appui sur un jour le sélectionne et filtre la liste ; un second appui revient au mois entier.
+  const [jourChoisi, setJourChoisi] = useState<string | null>(null);
+  const historique = useVoirPlus(groupes.terminees, 10);
 
   if (!programmeActif) {
     return (
@@ -100,6 +108,12 @@ export default function PlanningPage() {
         >
           <CalendarDays size={14} /> Calendrier
         </button>
+        <button
+          onClick={() => setVue("historique")}
+          className={clsx("flex-1 flex items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold", vue === "historique" ? "bg-white shadow-sm" : "text-neutral-500")}
+        >
+          <History size={14} /> Historique
+        </button>
       </div>
 
       {vue === "liste" ? (
@@ -132,7 +146,7 @@ export default function PlanningPage() {
                     {titre} <span className="font-normal text-neutral-400">({liste.length})</span>
                   </h2>
                   <div className="space-y-3">
-                    {liste.map((s) =>
+                    {(id === "plusTard" ? aVenir.visibles : liste).map((s) =>
                       echangeDepuis ? (
                         <SessionCard
                           key={s.id}
@@ -148,38 +162,35 @@ export default function PlanningPage() {
                       )
                     )}
                   </div>
+                  {id === "plusTard" && aVenir.bouton}
                 </section>
               )
           )}
 
-          {groupes.terminees.length > 0 && (
-            <section className="mb-5">
-              <button onClick={() => setVoirTerminees((v) => !v)} className="mb-2 flex w-full items-center justify-between text-sm font-semibold text-neutral-700">
-                <span>
-                  Terminées et sautées <span className="font-normal text-neutral-400">({groupes.terminees.length})</span>
-                </span>
-                <ChevronDown size={18} className={clsx("transition-transform", voirTerminees && "rotate-180")} />
-              </button>
-              {voirTerminees && (
-                <div className="space-y-3">
-                  {groupes.terminees.map((s) => (
-                    <SessionCard key={s.id} session={s} />
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
         </div>
+      ) : vue === "historique" ? (
+        <section>
+          <p className="mb-3 text-xs text-neutral-400">
+            Séances terminées et sautées, de la plus récente à la plus ancienne ({groupes.terminees.length}).
+          </p>
+          <div className="space-y-3">
+            {historique.visibles.map((s) => (
+              <SessionCard key={s.id} session={s} />
+            ))}
+            {groupes.terminees.length === 0 && <p className="text-sm text-neutral-400">Aucune séance passée pour l&apos;instant.</p>}
+          </div>
+          {historique.bouton}
+        </section>
       ) : (
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <button onClick={() => setMoisCourant(new Date(moisCourant.getFullYear(), moisCourant.getMonth() - 1, 1))}>
+            <button onClick={() => (setJourChoisi(null), setMoisCourant(new Date(moisCourant.getFullYear(), moisCourant.getMonth() - 1, 1)))}>
               <ChevronLeft size={20} />
             </button>
             <p className="text-sm font-semibold capitalize">
               {moisCourant.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
             </p>
-            <button onClick={() => setMoisCourant(new Date(moisCourant.getFullYear(), moisCourant.getMonth() + 1, 1))}>
+            <button onClick={() => (setJourChoisi(null), setMoisCourant(new Date(moisCourant.getFullYear(), moisCourant.getMonth() + 1, 1)))}>
               <ChevronRight size={20} />
             </button>
           </div>
@@ -201,15 +212,20 @@ export default function PlanningPage() {
               const sessionFaite = sessionsJour.some((s) => s.status === "faite");
               const enRetard = sessionsJour.some((s) => (s.status === "a_venir" || s.status === "deplacee") && s.date < today);
               return (
-                <div
+                <button
+                  type="button"
                   key={dateIso}
+                  onClick={() => setJourChoisi(jourChoisi === dateIso ? null : dateIso)}
+                  aria-pressed={jourChoisi === dateIso}
                   className={clsx(
-                    "flex aspect-square flex-col items-center justify-between overflow-hidden rounded-lg border pb-1 pt-1.5 text-xs",
-                    estAujourdhui ? "border-orange-400 bg-orange-50" : enRetard ? "border-rose-300 bg-rose-50" : sessionFaite ? "border-emerald-200 bg-emerald-50" : "border-neutral-100",
+                    "flex aspect-square flex-col items-center justify-between overflow-hidden rounded-lg border pb-1 pt-1.5 text-xs transition-transform",
+                    jourChoisi === dateIso
+                      ? "scale-105 border-sky-600 bg-sky-600 text-white shadow-md"
+                      : estAujourdhui ? "border-orange-400 bg-orange-50" : enRetard ? "border-rose-300 bg-rose-50" : sessionFaite ? "border-emerald-200 bg-emerald-50" : "border-neutral-100",
                     sessionsJour.length > 0 && "font-semibold"
                   )}
                 >
-                  <span className={clsx(sessionFaite && "text-neutral-400 line-through")}>{i + 1}</span>
+                  <span className={clsx(sessionFaite && "line-through", sessionFaite && jourChoisi !== dateIso && "text-neutral-400")}>{i + 1}</span>
                   {typesUniques.length > 0 && (
                     <div className="flex w-full gap-px px-1">
                       {typesUniques.map((t) => (
@@ -220,7 +236,7 @@ export default function PlanningPage() {
                       ))}
                     </div>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -234,13 +250,26 @@ export default function PlanningPage() {
             ))}
           </div>
 
-          <div className="mt-6 space-y-3">
-            <h2 className="text-sm font-semibold text-neutral-700">Séances du mois</h2>
+          <div className="mb-2 mt-5 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-neutral-700">
+              {jourChoisi
+                ? `Séances du ${new Date(`${jourChoisi}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`
+                : "Séances du mois"}
+            </h2>
+            {jourChoisi && (
+              <button onClick={() => setJourChoisi(null)} className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600">
+                Tout le mois
+              </button>
+            )}
+          </div>
+          {/* Défilement indépendant : le calendrier reste toujours visible au-dessus. */}
+          <div className="max-h-[42vh] space-y-3 overflow-y-auto overscroll-contain rounded-xl pb-2">
             {sessions
-              .filter((s) => s.date.slice(0, 7) === toISO(moisCourant).slice(0, 7))
+              .filter((s) => (jourChoisi ? s.date === jourChoisi : s.date.slice(0, 7) === toISO(moisCourant).slice(0, 7)))
               .map((s) => (
                 <SessionCard key={s.id} session={s} />
               ))}
+            {jourChoisi && !sessions.some((s) => s.date === jourChoisi) && <p className="text-sm text-neutral-400">Pas de séance ce jour-là.</p>}
           </div>
         </div>
       )}

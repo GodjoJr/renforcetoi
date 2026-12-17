@@ -48,9 +48,20 @@ describe("synchronisation (fusion)", () => {
     expect(fusionner(l, d).profile.codesActives?.map((c) => c.code).sort()).toEqual(["A", "B"]);
   });
 
+  it("données sans date de modification : les deux appareils convergent (séance faite gardée)", () => {
+    const faite = { ...base, sessions: base.sessions.map((x, j) => (j === 0 ? { ...x, status: "faite" as const } : x)) };
+    const tablette = etat([faite]);
+    const iphone = etat([base]);
+    const surIphone = fusionner(iphone, tablette);
+    const surTablette = fusionner(tablette, iphone);
+    expect(surIphone.programs[0].sessions[0].status).toBe("faite");
+    expect(surTablette.programs[0].sessions[0].status).toBe("faite");
+    expect(JSON.stringify(surIphone)).toBe(JSON.stringify(surTablette));
+  });
+
   it("un nouvel appareil prend les données du serveur", () => {
     const distant = etat([base]);
-    const f = fusionner(etat([]), distant, true);
+    const f = fusionner(etat([]), distant);
     expect(f.programs).toHaveLength(1);
   });
 });

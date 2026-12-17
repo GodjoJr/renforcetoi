@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, CalendarDays, Dumbbell, BarChart3, User, Users } from "lucide-react";
+import { Home, CalendarDays, BarChart3, User, Users } from "lucide-react";
 import clsx from "clsx";
 
 const TABS = [
   { href: "/", label: "Accueil", icon: Home },
   { href: "/planning", label: "Planning", icon: CalendarDays },
-  { href: "/entrainement", label: "Séance", icon: Dumbbell },
   { href: "/statistiques", label: "Stats", icon: BarChart3 },
   { href: "/club", label: "Club", icon: Users },
   { href: "/profil", label: "Profil", icon: User },
@@ -20,7 +19,7 @@ export default function BottomNav() {
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-md items-stretch justify-between px-2">
         {TABS.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = href === "/" ? pathname === "/" : pathname.startsWith(href) || (href === "/planning" && pathname.startsWith("/entrainement"));
           return (
             <li key={href} className="flex-1">
               <Link

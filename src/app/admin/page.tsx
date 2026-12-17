@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useVoirPlus } from "@/components/VoirPlus";
 import Link from "next/link";
 import { ChevronLeft, Shield, Ban, Trash2, KeyRound, Unlock, RefreshCw } from "lucide-react";
 import clsx from "clsx";
@@ -41,6 +42,7 @@ export default function AdminPage() {
   const [etat, setEtat] = useState<"chargement" | "refuse" | "ok">("chargement");
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [max, setMax] = useState(0);
+  const pageUtilisateurs = useVoirPlus(utilisateurs, 10);
   const [confirmation, setConfirmation] = useState<{ u: Utilisateur; action: Action } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -120,7 +122,7 @@ export default function AdminPage() {
       )}
 
       <ul className="space-y-2">
-        {utilisateurs.map((u) => (
+        {pageUtilisateurs.visibles.map((u) => (
           <li key={u.id} className={clsx("rounded-xl p-3 shadow-sm", u.bloque ? "bg-rose-50" : "bg-white")}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -165,6 +167,7 @@ export default function AdminPage() {
           </li>
         ))}
       </ul>
+      {pageUtilisateurs.bouton}
 
       <AdminCodes />
 

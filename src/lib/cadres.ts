@@ -1,5 +1,5 @@
 import type { GamiStats } from "./gamification";
-import { libelleSeances, seancesRequises } from "./parcours";
+import { libelleNiveau, niveauRequis } from "./parcours";
 
 // Cadres décoratifs autour de l'avatar, débloqués comme récompenses au fil des
 // séances (parcours alterné avec les avatars, voir parcours.ts), ou offerts
@@ -130,10 +130,10 @@ export const CADRES: Cadre[] = [
 
 // Déblocage : parcours commun avatars / cadres, une récompense par séance (voir parcours.ts).
 for (const c of CADRES) {
-  const n = seancesRequises("cadre", c.id);
+  const n = niveauRequis("cadre", c.id);
   if (n !== null) {
-    c.label = libelleSeances(n);
-    c.test = (s) => s.total >= n;
+    c.label = libelleNiveau(n);
+    c.test = (s) => s.niveau.niveau >= n;
   }
 }
 

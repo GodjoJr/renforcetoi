@@ -1,7 +1,7 @@
-// Parcours de récompenses : avatars et cadres alternent, une récompense par
-// séance complétée (la n-ième séance débloque l'élément n de la liste).
-// Une séance ne fait gagner qu'une séance au compteur : on ne peut donc jamais
-// débloquer deux récompenses en même temps. Tout est obtenu en 23 séances.
+// Parcours de récompenses : avatars et cadres alternent, une récompense à
+// chaque niveau gagné (le niveau 2 débloque le 1er élément, le niveau 3 le 2e…).
+// La courbe d'XP (voir coutNiveau) fait gagner un niveau toutes les 1 à 3
+// séances : une récompense arrive donc au plus toutes les 3 séances.
 
 export type ElementParcours = { type: "avatar" | "cadre"; id: string };
 
@@ -31,12 +31,12 @@ export const PARCOURS: ElementParcours[] = [
   { type: "cadre", id: "diamant" },
 ];
 
-/** Nombre de séances complétées nécessaires pour débloquer l'élément (null s'il n'est pas dans le parcours). */
-export function seancesRequises(type: ElementParcours["type"], id: string): number | null {
+/** Niveau requis pour l'élément : le n-ième élément se débloque au niveau n + 1 (null s'il n'est pas dans le parcours). */
+export function niveauRequis(type: ElementParcours["type"], id: string): number | null {
   const i = PARCOURS.findIndex((e) => e.type === type && e.id === id);
-  return i < 0 ? null : i + 1;
+  return i < 0 ? null : i + 2;
 }
 
-export function libelleSeances(n: number): string {
-  return n === 1 ? "Ta 1re séance complétée" : `${n} séances complétées`;
+export function libelleNiveau(n: number): string {
+  return `Atteindre le niveau ${n}`;
 }

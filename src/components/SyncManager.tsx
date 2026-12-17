@@ -48,7 +48,7 @@ export default function SyncManager({ userId }: { userId: string }) {
         if (annule) return;
         const local = extraire();
         const nouvelAppareil = !useStore.getState().majLocale;
-        const fusion = distant ? fusionner(local, distant.donnees, nouvelAppareil) : local;
+        const fusion = distant ? fusionner(local, distant.donnees) : local;
         const maintenant = new Date().toISOString();
         if (!identiques(fusion, local)) {
           ecritureInterne = true;
@@ -71,14 +71,17 @@ export default function SyncManager({ userId }: { userId: string }) {
 
     // Toute modification locale est horodatée (profil, programme, séance) puis synchronisée.
     const desabonner = useStore.subscribe((state, prev) => {
-      if (!pret || ecritureInterne) return;
+      if (ecritureInterne) return;
       if (state.profile === prev.profile && state.programs === prev.programs && state.programActifId === prev.programActifId) return;
       ecritureInterne = true;
       useStore.getState().horodaterChangements(prev);
       useStore.getState().marquerModifie();
       ecritureInterne = false;
       clearTimeout(minuterie);
-      minuterie = setTimeout(synchroniser, DELAI_ENVOI_MS);
+      // Avant la première synchro réussie (démarrage hors ligne…), la modification
+      // est horodatée quand même : elle partira au prochain passage.
+      if (pret) minuterie = setTimeout(synchroniser, DELAI_ENVOI_MS);
+      else minuterie = setTimeout(synchroniser, DELAI_ENVOI_MS * 5);
     });
 
     const auRetour = () => {

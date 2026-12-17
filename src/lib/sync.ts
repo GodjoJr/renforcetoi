@@ -13,28 +13,32 @@ import type { CodeActive, Program, Session } from "@/types";
 // séances différentes ne s'écrasent donc plus. Les suppressions de programmes
 // sont propagées grâce à `suppressions`.
 
-const plusRecent = <T extends { maj?: string }>(local: T, distant: T, preferDistant: boolean): T => {
+// En cas d'égalité (données d'avant l'horodatage, sans `maj`), le choix doit
+// être le même sur tous les appareils, sinon chacun garde sa version et ils ne
+// convergent jamais : on prend la version la plus « avancée » (séance faite
+// plutôt qu'à venir…), puis celle du serveur.
+const plusRecent = <T extends { maj?: string }>(local: T, distant: T, rang: (x: T) => number = () => 0): T => {
   const l = local.maj ?? "";
   const d = distant.maj ?? "";
-  if (l === d) return preferDistant ? distant : local;
-  return d > l ? distant : local;
+  if (l !== d) return d > l ? distant : local;
+  return rang(local) > rang(distant) ? local : distant;
 };
 
-function fusionnerSeances(local: Session[], distant: Session[], preferDistant: boolean): Session[] {
+const RANG_STATUT: Record<Session["status"], number> = { faite: 3, manquee: 2, deplacee: 1, a_venir: 0 };
+const rangSeance = (s: Session) =>
+  RANG_STATUT[s.status] * 10 + (s.feedbackAvant ? 2 : 0) + (s.feedbackApres ? 2 : 0) + (s.dateRealisation ? 1 : 0);
+
+function fusionnerSeances(local: Session[], distant: Session[]): Session[] {
   const parId = new Map(local.map((s) => [s.id, s]));
   for (const d of distant) {
     const l = parId.get(d.id);
-    parId.set(d.id, l ? plusRecent(l, d, preferDistant) : d);
+    parId.set(d.id, l ? plusRecent(l, d, rangSeance) : d);
   }
   return [...parId.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/**
- * Fusionne l'état local et celui du serveur.
- * `preferDistant` : en cas d'égalité (données sans date de modification), le
- * serveur l'emporte — pour un appareil qui n'a encore rien en propre.
- */
-export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchronisees, preferDistant = false): DonneesSynchronisees {
+/** Fusionne l'état local et celui du serveur (même résultat quel que soit l'appareil). */
+export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchronisees): DonneesSynchronisees {
   const suppressions: Record<string, string> = { ...(distant.suppressions ?? {}) };
   for (const [id, le] of Object.entries(local.suppressions ?? {})) if (!suppressions[id] || le > suppressions[id]) suppressions[id] = le;
 
@@ -43,7 +47,7 @@ export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchroni
   for (const d of distant.programs ?? []) {
     const l = programmes.get(d.id);
     if (!l) programmes.set(d.id, d);
-    else programmes.set(d.id, { ...plusRecent(l, d, preferDistant), sessions: fusionnerSeances(l.sessions, d.sessions, preferDistant) });
+    else programmes.set(d.id, { ...plusRecent(l, d), sessions: fusionnerSeances(l.sessions, d.sessions) });
   }
   // Un programme supprimé après sa dernière modification disparaît partout.
   for (const [id, le] of Object.entries(suppressions)) {
@@ -57,7 +61,7 @@ export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchroni
   if (actifs.length > 1) programs = programs.map((p) => (p.statut === "actif" && p.id !== actifs[0].id ? { ...p, statut: "archive" as const } : p));
 
   // Profil : le plus récent, mais les codes utilisés des deux côtés sont tous conservés.
-  const profile = plusRecent(local.profile, distant.profile, preferDistant);
+  const profile = plusRecent(local.profile, distant.profile);
   const codes = new Map<string, CodeActive>();
   for (const c of [...(distant.profile.codesActives ?? []), ...(local.profile.codesActives ?? [])]) codes.set(c.code, c);
 

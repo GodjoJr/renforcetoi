@@ -1,7 +1,7 @@
 import { Genre, Program, Session } from "@/types";
 import { AVATAR_OPTIONS, AvatarOption } from "./avatars";
 import { ExtrasCodes } from "./recompenses";
-import { PARCOURS, libelleSeances, seancesRequises } from "./parcours";
+import { PARCOURS, libelleNiveau, niveauRequis } from "./parcours";
 import { defisDeLaSemaine, missionDuMois, XP_DEFI, type Defi, type Mission, type Medaille } from "./defis";
 
 // Toute la gamification est dérivée des séances (pas d'état stocké en plus) :
@@ -52,8 +52,12 @@ export function sessionXp(s: Session): number {
   );
 }
 
-/** XP pour passer du niveau n au suivant : 400, puis +100 par niveau, plafonné à 1200 (~niveau 15 en 8 semaines à 3 séances). */
-export const coutNiveau = (n: number) => Math.min(1200, 300 + 100 * n);
+/**
+ * XP pour passer du niveau n au suivant : 300, puis +25 par niveau, plafonné à 900.
+ * Une séance de base rapporte 300 XP : un niveau (donc une récompense du
+ * parcours) toutes les 1 à 3 séances, plus vite avec les défis et jalons.
+ */
+export const coutNiveau = (n: number) => Math.min(900, 275 + 25 * n);
 
 // Titres par paliers de niveaux : [niveau minimum, [femme, homme, neutre]]
 const TITRES: [number, [string, string, string]][] = [
@@ -80,7 +84,7 @@ export function titreNiveau(niveau: number, genre: Genre | undefined): string {
   return accord(genre, f, h, n);
 }
 
-/** Niveau illimité (400 XP pour le niveau 2, 500 pour le 3…, puis 1200 par niveau). */
+/** Niveau illimité (300 XP pour le niveau 2, 325 pour le 3…, puis 900 par niveau). */
 export function niveauPour(xp: number) {
   let niveau = 1;
   let min = 0;
@@ -317,8 +321,8 @@ interface Deblocage {
 // Avatars à débloquer : suivent le parcours commun avatars / cadres (voir parcours.ts).
 export const AVATAR_DEBLOCAGES: Record<string, Deblocage> = Object.fromEntries(
   PARCOURS.filter((e) => e.type === "avatar").map((e) => {
-    const n = seancesRequises("avatar", e.id)!;
-    return [e.id, { label: libelleSeances(n), test: (s: GamiStats) => s.total >= n }];
+    const n = niveauRequis("avatar", e.id)!;
+    return [e.id, { label: libelleNiveau(n), test: (s: GamiStats) => s.niveau.niveau >= n }];
   })
 );
 
@@ -362,7 +366,7 @@ export function celebrations(avant: GamiStats, apres: GamiStats, genre?: Genre, 
 
 /** Avatars débloqués d'abord, puis les verrouillés du plus accessible au plus difficile. */
 export function avatarsTries(stats: GamiStats): { avatar: AvatarOption; debloque: boolean }[] {
-  const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : seancesRequises("avatar", id) ?? 0);
+  const r = (id: string) => (AVATAR_OPTIONS.find((a) => a.id === id)?.exclusif ? 1000 : niveauRequis("avatar", id) ?? 0);
   return AVATAR_OPTIONS.map((avatar) => ({ avatar, debloque: avatarDebloque(avatar.id, stats) }))
     .filter((a) => a.debloque || !a.avatar.cache)
     .sort(

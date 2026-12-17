@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import { estAdmin, estBloque, exigerAdmin } from "@/lib/supabase/admin";
 
+/** « sebastien@icloud.com » → « seb******@ic****.com » */
+function masquerEmail(email: string | undefined): string {
+  if (!email?.includes("@")) return "";
+  const [local, domaine] = email.split("@");
+  const point = domaine.lastIndexOf(".");
+  const nom = point > 0 ? domaine.slice(0, point) : domaine;
+  const ext = point > 0 ? domaine.slice(point) : "";
+  const garder = (t: string, n: number) => t.slice(0, Math.min(n, Math.max(1, t.length - 1))) + "*".repeat(Math.max(3, t.length - n));
+  return `${garder(local, 3)}@${garder(nom, 2)}${ext}`;
+}
+
 export const runtime = "nodejs";
 
 const REFUS = () => NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
@@ -14,7 +25,7 @@ export async function GET() {
   const utilisateurs = data.users
     .map((u) => ({
       id: u.id,
-      email: u.email ?? "",
+      email: masquerEmail(u.email), // jamais envoyé en clair au navigateur
       prenom: (u.user_metadata as { prenom?: string } | null)?.prenom ?? "",
       creeLe: u.created_at,
       derniereConnexion: u.last_sign_in_at ?? null,
