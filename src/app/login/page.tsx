@@ -3,7 +3,7 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { naviguerEnRechargeant } from "@/lib/navigation";
-import { Lock, UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
+import { UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
 import clsx from "clsx";
 
 const CLE_ECHECS = "renforcetoi-echecs-connexion";
@@ -134,9 +134,8 @@ function LoginForm() {
     <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-violet-600 text-white">
-            <Lock size={24} />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- petit SVG statique, déjà en cache hors ligne */}
+          <img src="/icons/icon.svg" alt="" width={64} height={64} className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-sm" />
           <h1 className="text-xl font-bold">RenforceToi</h1>
           <p className="text-sm text-neutral-500">Application privée — accès réservé</p>
         </div>

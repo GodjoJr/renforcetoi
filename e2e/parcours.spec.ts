@@ -102,3 +102,16 @@ test("revoir le tutoriel depuis le Profil : repart de la 1re étape", async ({ p
   await page.locator("nav").getByRole("link", { name: "Planning" }).click();
   await expect(page.getByRole("dialog", { name: "Tutoriel : Planning" })).toBeVisible();
 });
+
+test("aperçu de la séance : liste les exercices puis se ferme", async ({ page }) => {
+  await creerProgramme(page);
+  await page.goto("/");
+  await page.locator('a[href^="/entrainement/seance?id="]').first().click();
+  await page.getByRole("button", { name: "Aperçu de la séance" }).click();
+  const apercu = page.getByRole("dialog", { name: "Aperçu de la séance" });
+  await expect(apercu).toBeVisible();
+  await expect(apercu.getByRole("listitem").first()).toBeVisible();
+  await page.screenshot({ path: "node_modules/.cache/playwright/apercu.png" });
+  await apercu.getByRole("button", { name: "Fermer l'aperçu" }).click();
+  await expect(apercu).toBeHidden();
+});

@@ -7,7 +7,8 @@ import { getExercise } from "@/lib/exerciseLibrary";
 import ExerciseTypeBadge from "@/components/ExerciseTypeBadge";
 import { formatDateLong } from "@/lib/utils";
 import { FeedbackAvant, FeedbackApres, RessentiPerformance } from "@/types";
-import { ChevronLeft, Clock, Play, CalendarClock, Check, Maximize2 } from "lucide-react";
+import { ChevronLeft, Clock, Play, CalendarClock, Check, Maximize2, ListChecks } from "lucide-react";
+import ApercuSeance from "@/components/ApercuSeance";
 import { useMinuteur, BarreMinuteur } from "@/components/Minuteur";
 import PersonnaliserSeance from "@/components/PersonnaliserSeance";
 import dynamicGuidee from "next/dynamic";
@@ -68,6 +69,7 @@ export default function SeanceDetail({ id }: { id: string }) {
   const [etape, setEtape] = useState<"avant" | "en_cours" | "apres">(session?.feedbackAvant ? "en_cours" : "avant");
   const minuteur = useMinuteur();
   const [guidee, setGuidee] = useState(false);
+  const [apercu, setApercu] = useState(false);
   // Séries cochées pendant la séance (aide au suivi, non enregistré).
   const [seriesFaites, setSeriesFaites] = useState<Set<string>>(() => new Set());
   const basculerSerie = (id: string, faite: boolean) =>
@@ -180,6 +182,10 @@ export default function SeanceDetail({ id }: { id: string }) {
     });
   }
 
+  function fermerApercu() {
+    setApercu(false);
+  }
+
   function confirmerDeplacement() {
     if (nouvelleDate) {
       moveSession(session!.id, nouvelleDate);
@@ -204,14 +210,23 @@ export default function SeanceDetail({ id }: { id: string }) {
         <Clock size={14} /> {session.dureeEstimeeMinutes} min estimées
       </div>
 
-      {!dejaFaite && (
+      <div className="mt-3 flex flex-wrap gap-2">
         <button
-          onClick={() => setAfficherDeplacement((v) => !v)}
-          className="mt-3 flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600"
+          onClick={() => setApercu(true)}
+          className="flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700"
         >
-          <CalendarClock size={14} /> Déplacer cette séance
+          <ListChecks size={14} /> Aperçu de la séance
         </button>
-      )}
+        {!dejaFaite && (
+          <button
+            onClick={() => setAfficherDeplacement((v) => !v)}
+            className="flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600"
+          >
+            <CalendarClock size={14} /> Déplacer cette séance
+          </button>
+        )}
+      </div>
+      {apercu && <ApercuSeance session={session} onFermer={fermerApercu} />}
       {!dejaFaite && etape === "avant" && !session.feedbackAvant && <PersonnaliserSeance key={session.repartition ? JSON.stringify(session.repartition) : "origine"} session={session} />}
       {afficherDeplacement && (
         <div className="mt-2 flex items-center gap-2">
