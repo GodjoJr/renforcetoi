@@ -7,7 +7,7 @@ import { getSupabasePublicEnv } from "@/lib/supabase/env";
 // d'environnement absentes), on laisse passer pour permettre le développement
 // local, mais l'app affichera alors un message d'avertissement (voir /login
 // et StoreProvider) plutôt que de faire croire que l'accès est sécurisé.
-const PUBLIC_PATHS = ["/login", "/manifest.json", "/sw.js"];
+const PUBLIC_PATHS = ["/login", "/manifest.json", "/sw.js", "/api/auth/signup"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
