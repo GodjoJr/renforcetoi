@@ -23,3 +23,76 @@ input, select, textarea {
     font-size: 16px;
   }
 }
+
+/* =====================================================================
+   Thème sombre : activé par la classe .dark sur <html> (voir ThemeToggle).
+   Plutôt que d'ajouter des variantes dark: partout, on réassigne la palette
+   neutre de Tailwind et on adapte les fonds pastel / textes foncés utilisés.
+   ===================================================================== */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --color-neutral-50: #0e0e10;
+  --color-neutral-100: #1f1f23;
+  --color-neutral-200: #2e2e33;
+  --color-neutral-300: #44444b;
+  --color-neutral-400: #77777f;
+  --color-neutral-500: #9b9ba3;
+  --color-neutral-600: #b9b9c0;
+  --color-neutral-700: #d2d2d8;
+  --color-neutral-800: #e6e6ea;
+  --color-neutral-900: #f4f4f6;
+}
+.dark .bg-white { background-color: #1a1a1d; }
+.dark .bg-white\/95 { background-color: rgb(26 26 29 / 0.95); }
+.dark .bg-white\/80 { background-color: rgb(26 26 29 / 0.8); }
+/* Boutons foncés (texte blanc) : on garde un fond sombre lisible. */
+.dark .bg-neutral-800 { background-color: #3a3a41; }
+.dark .bg-neutral-700 { background-color: #34343a; }
+.dark .shadow-sm, .dark .shadow, .dark .shadow-md { box-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.dark .text-red-600 { color: #f87171; }
+.dark .bg-black\/40 { background-color: rgb(0 0 0 / 0.6); }
+
+.dark .bg-orange-50, .dark .bg-orange-50\/50, .dark .bg-orange-50\/60 { background-color: rgb(249 115 22 / 0.12); }
+.dark .bg-orange-100 { background-color: rgb(249 115 22 / 0.2); }
+.dark .bg-orange-200 { background-color: rgb(249 115 22 / 0.3); }
+.dark .border-orange-200, .dark .border-orange-300 { border-color: rgb(249 115 22 / 0.4); }
+.dark .text-orange-700 { color: #fdba74; }
+.dark .text-orange-800 { color: #fed7aa; }
+.dark .text-orange-900 { color: #ffedd5; }
+.dark .bg-emerald-50, .dark .bg-emerald-50\/50, .dark .bg-emerald-50\/60 { background-color: rgb(16 185 129 / 0.12); }
+.dark .bg-emerald-100 { background-color: rgb(16 185 129 / 0.2); }
+.dark .bg-emerald-200 { background-color: rgb(16 185 129 / 0.3); }
+.dark .border-emerald-200, .dark .border-emerald-300 { border-color: rgb(16 185 129 / 0.4); }
+.dark .text-emerald-700 { color: #6ee7b7; }
+.dark .text-emerald-800 { color: #a7f3d0; }
+.dark .text-emerald-900 { color: #d1fae5; }
+.dark .bg-sky-50, .dark .bg-sky-50\/50, .dark .bg-sky-50\/60 { background-color: rgb(14 165 233 / 0.12); }
+.dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.2); }
+.dark .bg-sky-200 { background-color: rgb(14 165 233 / 0.3); }
+.dark .border-sky-200, .dark .border-sky-300 { border-color: rgb(14 165 233 / 0.4); }
+.dark .text-sky-700 { color: #7dd3fc; }
+.dark .text-sky-800 { color: #bae6fd; }
+.dark .text-sky-900 { color: #e0f2fe; }
+.dark .bg-rose-50, .dark .bg-rose-50\/50, .dark .bg-rose-50\/60 { background-color: rgb(244 63 94 / 0.12); }
+.dark .bg-rose-100 { background-color: rgb(244 63 94 / 0.2); }
+.dark .bg-rose-200 { background-color: rgb(244 63 94 / 0.3); }
+.dark .border-rose-200, .dark .border-rose-300 { border-color: rgb(244 63 94 / 0.4); }
+.dark .text-rose-700 { color: #fda4af; }
+.dark .text-rose-800 { color: #fecdd3; }
+.dark .text-rose-900 { color: #ffe4e6; }
+.dark .bg-amber-50, .dark .bg-amber-50\/50, .dark .bg-amber-50\/60 { background-color: rgb(245 158 11 / 0.12); }
+.dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.2); }
+.dark .bg-amber-200 { background-color: rgb(245 158 11 / 0.3); }
+.dark .border-amber-200, .dark .border-amber-300 { border-color: rgb(245 158 11 / 0.4); }
+.dark .text-amber-700 { color: #fcd34d; }
+.dark .text-amber-800 { color: #fde68a; }
+.dark .text-amber-900 { color: #fef3c7; }
+.dark .bg-violet-50, .dark .bg-violet-50\/50, .dark .bg-violet-50\/60 { background-color: rgb(139 92 246 / 0.12); }
+.dark .bg-violet-100 { background-color: rgb(139 92 246 / 0.2); }
+.dark .bg-violet-200 { background-color: rgb(139 92 246 / 0.3); }
+.dark .border-violet-200, .dark .border-violet-300 { border-color: rgb(139 92 246 / 0.4); }
+.dark .text-violet-700 { color: #c4b5fd; }
+.dark .text-violet-800 { color: #ddd6fe; }
+.dark .text-violet-900 { color: #ede9fe; }

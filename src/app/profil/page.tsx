@@ -13,6 +13,7 @@ import { computeStats, avatarsTries, AVATAR_DEBLOCAGES } from "@/lib/gamificatio
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { Genre } from "@/types";
 import CodeSecret from "@/components/CodeSecret";
+import ThemeToggle from "@/components/ThemeToggle";
 import ModifierMotDePasse from "@/components/ModifierMotDePasse";
 
 export default function ProfilPage() {
@@ -160,6 +161,8 @@ export default function ProfilPage() {
           </div>
         )}
       </section>
+
+      <ThemeToggle />
 
       <CodeSecret />
 

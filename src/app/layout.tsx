@@ -30,7 +30,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        {/* Applique le thème avant l'affichage pour éviter un flash clair en mode sombre. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("renforcetoi-theme")==="sombre")document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-dvh bg-neutral-50 text-neutral-900 antialiased">
         <StoreProvider>
           <div className="mx-auto max-w-md pb-24">{children}</div>
