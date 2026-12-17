@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChoixOeuf, Eclosion } from "@/components/Oeufs";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
@@ -32,6 +32,8 @@ export default function CompagnonPage() {
   const [categorie, setCategorie] = useState(CATEGORIES[0].id);
   const [phrase, setPhrase] = useState("");
   const [saut, setSaut] = useState(0);
+  const minuterieBulle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(minuterieBulle.current), []);
   const [apercu, setApercu] = useState<Objet | null>(null);
 
   const solde = grainesGagnees(stats) - (c?.base ?? 0) + extras.graines - grainesDepensees(c);
@@ -122,12 +124,19 @@ export default function CompagnonPage() {
           setSaut((n) => n + 1);
           const liste = PHRASES[h];
           setPhrase(liste[Math.floor(Math.random() * liste.length)]);
+          // La bulle disparaît seule après 2,5 s (un nouveau toucher relance le délai).
+          clearTimeout(minuterieBulle.current);
+          minuterieBulle.current = setTimeout(() => setPhrase(""), 2500);
         }}
         className="relative block w-full overflow-hidden rounded-2xl"
         aria-label={`Toucher ${c.nom}`}
       >
         <ScenePixel compagnon={affiche} humeur={h} saut={saut} className="block w-full" />
-        {phrase && <span className="absolute left-1/2 top-3 -translate-x-1/2 rounded-lg bg-white px-2.5 py-1 font-mono text-xs text-neutral-800 shadow">{phrase}</span>}
+        {phrase && (
+          <span key={phrase} className="apparait pointer-events-none absolute bottom-[62%] left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-white/95 px-2 py-0.5 font-mono text-[11px] text-neutral-800 shadow">
+            {phrase}
+          </span>
+        )}
       </button>
       <p className="mt-2 text-center text-xs text-neutral-400">
         {h === "joyeux" ? "Ravi de ta séance du jour !" : h === "fatigue" ? "Un peu endormi… une séance le réveillera." : "Touche-le pour lui parler."}
