@@ -7,7 +7,7 @@
 // - les données (programmes, séances…) sont déjà stockées sur l'appareil et
 //   synchronisées au retour du réseau (voir SyncManager).
 
-const CACHE_NAME = "renforcetoi-cache-v5";
+const CACHE_NAME = "renforcetoi-cache-v6";
 const PAGES = ["/", "/planning", "/entrainement", "/entrainement/seance", "/statistiques", "/club", "/compagnon", "/profil", "/programmes/nouveau", "/login"];
 const DELAI_RESEAU_MS = 3000;
 
