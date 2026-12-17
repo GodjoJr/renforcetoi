@@ -125,3 +125,47 @@ input[type="date"]::-webkit-date-and-time-value {
 @media (prefers-reduced-motion: reduce) {
   .anim-battement, .anim-flamme, .anim-scintille, .anim-balance, .animate-\[spin_6s_linear_infinite\] { animation: none; }
 }
+
+/* Accueil : apparitions en cascade, barres et anneau animés */
+@keyframes apparait { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes respire { 0%, 100% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(249 115 22 / 0); } }
+.apparait { animation: apparait 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.pop { animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.respire { animation: respire 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .apparait, .pop, .respire { animation: none; }
+}
+
+/* Barre de progression de l'objectif : dégradé qui ondule + reflet qui passe */
+@keyframes ondule { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@keyframes reflet { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(250%); } }
+.barre-vivante {
+  background: linear-gradient(90deg, #fb923c, #f472b6, #8b5cf6, #fb923c);
+  background-size: 200% 100%;
+  animation: ondule 3s linear infinite;
+  box-shadow: 0 0 8px rgb(249 115 22 / 0.45);
+}
+.barre-vivante::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: reflet 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .barre-vivante, .barre-vivante::after { animation: none; }
+}
+
+/* Séance mise en avant sur l'Accueil : couleurs de l'app (orange → violet), lisibles jour et nuit */
+.carte-en-avant {
+  background: linear-gradient(135deg, #fff1e6 0%, #fde8f1 55%, #efe9ff 100%);
+  border-color: #fdba74;
+  box-shadow: 0 4px 14px rgb(249 115 22 / 0.12);
+}
+.dark .carte-en-avant {
+  background: linear-gradient(135deg, #3a2417 0%, #34202e 55%, #2a2340 100%);
+  border-color: #9a4a1c;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+}

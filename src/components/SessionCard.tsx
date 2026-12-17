@@ -36,17 +36,20 @@ export default function SessionCard({
   session,
   onSelect,
   selectionnee,
+  enAvant,
 }: {
   session: Session;
   /** Si fourni, la carte devient un bouton (ex. choix de la séance à échanger) au lieu d'un lien. */
   onSelect?: () => void;
   selectionnee?: boolean;
+  /** Mise en avant (Accueil) : fond coloré. */
+  enAvant?: boolean;
 }) {
   const etat = etatSeance(session, todayISO());
   const pastille = PASTILLE[etat];
   const classe = clsx(
     "block w-full rounded-2xl border p-4 text-left transition-shadow",
-    STYLE[etat],
+    enAvant ? "carte-en-avant" : STYLE[etat],
     selectionnee && "ring-2 ring-sky-400 ring-offset-2",
     onSelect && "ring-1 ring-sky-300"
   );

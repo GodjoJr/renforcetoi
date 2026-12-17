@@ -1,17 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useStore, getProchaineSession } from "@/lib/store";
+import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { Flame, Plus, Snowflake, Target } from "lucide-react";
+import clsx from "clsx";
+import { useStore, getProchaineSession } from "@/lib/store";
 import { labelObjectif } from "@/lib/programGenerator";
-import SessionCard from "@/components/SessionCard";
-import { Flame, Target, Plus, Snowflake } from "lucide-react";
 import Avatar from "@/components/Avatar";
-import { etatBadges, nombrePaliers } from "@/lib/badges";
-import { useMemo } from "react";
-import { computeStats, defisSemaine, titreNiveau, JALONS } from "@/lib/gamification";
-import { extrasDepuisCodes } from "@/lib/recompenses";
+import SessionCard from "@/components/SessionCard";
 import DefisSemaine from "@/components/DefisSemaine";
 import BandeauRetard from "@/components/BandeauRetard";
+import { computeStats, defisSemaine, titreNiveau, todayISO, addDays, weekStart } from "@/lib/gamification";
+import { extrasDepuisCodes } from "@/lib/recompenses";
+import { PARCOURS } from "@/lib/parcours";
+import { getAvatar } from "@/lib/avatars";
+import { getCadre } from "@/lib/cadres";
+
+
+const JOURS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export default function AccueilPage() {
   const { profile, programs } = useStore(useShallow((s) => ({ profile: s.profile, programs: s.programs })));
@@ -19,126 +25,170 @@ export default function AccueilPage() {
   const prochaine = getProchaineSession(programs);
   const stats = useMemo(() => computeStats(programs, extrasDepuisCodes(profile.codesActives)), [programs, profile.codesActives]);
   const defis = useMemo(() => defisSemaine(stats), [stats]);
+  const today = todayISO();
   const { niveau } = stats;
-  const prochainJalon = JALONS.find((j) => !stats.jalons.includes(j.id));
+
+  // Prochaine récompense du parcours (une par niveau).
+  const recompense = PARCOURS[niveau.niveau - 1];
+  const recompenseTexte = recompense ? (recompense.type === "avatar" ? `l'avatar ${getAvatar(recompense.id).emoji}` : `le cadre ${getCadre(recompense.id).nom}`) : null;
+
+  // Semaine en cours, jour par jour.
+  const lundi = weekStart(today);
+  const semaine = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(lundi, i);
+    const seances = programmeActif?.sessions.filter((s) => s.date === date) ?? [];
+    return { date, seances, faite: seances.some((s) => s.status === "faite"), ratee: seances.some((s) => s.status === "manquee" || (s.status !== "faite" && date < today)) };
+  });
+  const faitesSemaine = semaine.filter((j) => j.faite).length;
+  const prevuesSemaine = semaine.filter((j) => j.seances.length).length;
 
   const totalSeances = programmeActif?.sessions.length ?? 0;
   const seancesFaites = programmeActif?.sessions.filter((s) => s.status === "faite").length ?? 0;
-  const progression = totalSeances > 0 ? Math.round((seancesFaites / totalSeances) * 100) : 0;
+  const joursCourse = programmeActif ? Math.max(0, Math.round((new Date(`${programmeActif.dateCompetition}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86400000)) : 0;
 
-  const seancesSemaine = programmeActif
-    ? programmeActif.sessions.filter((s) => {
-        const now = new Date();
-        const start = new Date(now);
-        start.setDate(now.getDate() - now.getDay() + 1);
-        const end = new Date(start);
-        end.setDate(start.getDate() + 6);
-        const d = new Date(s.date);
-        return d >= start && d <= end;
-      })
-    : [];
-  const seancesSemaineFaites = seancesSemaine.filter((s) => s.status === "faite").length;
+  const d = (i: number) => ({ animationDelay: `${i * 70}ms` });
+  const heure = new Date().getHours();
+  const salutation = heure < 5 ? "Bonne nuit" : heure < 12 ? "Bonjour" : heure < 18 ? "Bon après-midi" : "Bonsoir";
+
+  // Les barres partent de 0 puis se remplissent (transition CSS) après le premier affichage.
+  const [rempli, setRempli] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setRempli(true), 60);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
-    <main className="px-4 pt-6">
-      <header className="mb-6 flex items-center justify-between">
+    <main className="px-4 pb-6 pt-6">
+      {/* En-tête : salutation selon l'heure, contexte du jour, devise personnelle */}
+      <header className="apparait mb-4" style={d(0)}>
         <div className="flex items-center gap-3">
           <Link href="/profil" aria-label="Profil">
             <Avatar avatarId={profile.avatarId} cadreId={profile.cadreId} taille="sm" />
           </Link>
-          <div>
-            <p className="text-sm text-neutral-500">Bonjour</p>
-            <h1 className="text-2xl font-bold">{profile.prenom}</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-bold">
+              {salutation} {profile.prenom}
+            </h1>
+            {programmeActif ? (
+              <div className="mt-1">
+                <div className="flex items-baseline justify-between text-[11px] text-neutral-500">
+                  <span className="truncate">
+                    {labelObjectif(programmeActif.objectif)} · J-{joursCourse}
+                  </span>
+                  <span className="tabular-nums">
+                    {seancesFaites}/{totalSeances}
+                  </span>
+                </div>
+                <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-neutral-100">
+                  <div
+                    className="barre-vivante relative h-full rounded-full transition-[width] duration-1000 ease-out"
+                    style={{ width: rempli && totalSeances ? `${Math.round((seancesFaites / totalSeances) * 100)}%` : 0 }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-neutral-500">Prêt·e à créer ton programme ?</p>
+            )}
           </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1.5 text-orange-700" title="Série de séances">
-            <Flame size={16} />
-            <span className="text-sm font-semibold">{stats.streak}</span>
+          <div className="flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-orange-700" title="Série de séances">
+            <Flame size={15} className={clsx(stats.streak > 0 && "anim-flamme")} />
+            <span className="text-sm font-bold">{stats.streak}</span>
           </div>
           {stats.freezes > 0 && (
-            <div className="flex items-center gap-0.5 rounded-full bg-sky-100 px-2.5 py-1.5 text-sky-700" title="Jetons de gel : protègent ta série en cas de séance manquée">
-              <Snowflake size={14} />
+            <div className="flex items-center gap-0.5 rounded-full bg-sky-100 px-2 py-1 text-sky-700" title="Jetons de gel">
+              <Snowflake size={13} />
               <span className="text-sm font-semibold">{stats.freezes}</span>
             </div>
           )}
         </div>
       </header>
 
-      <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
-        <div className="flex items-baseline justify-between">
-          <p className="text-sm font-bold">
-            Niveau {niveau.niveau} <span className="font-semibold text-neutral-500">· {titreNiveau(niveau.niveau, profile.genre)}</span>
-          </p>
-          <p className="text-xs text-neutral-400">{stats.xp} XP</p>
-        </div>
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-neutral-100">
-          <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500" style={{ width: `${Math.round(niveau.progression * 100)}%` }} />
-        </div>
-        <p className="mt-1 text-[11px] text-neutral-400">
-          {niveau.xpSuivant ? `Encore ${niveau.xpSuivant - stats.xp} XP avant le niveau ${niveau.niveau + 1}` : "Niveau maximum atteint !"}
-        </p>
-        {prochainJalon && (
-          <p className="mt-1 text-[11px] text-neutral-500">
-            Prochain jalon : {prochainJalon.emoji} {prochainJalon.titre} <span className="font-semibold text-violet-600">+{prochainJalon.xp} XP</span>
-          </p>
-        )}
-      </section>
-
       {!programmeActif ? (
-        <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-6 text-center">
+        <div className="apparait rounded-2xl border border-dashed border-neutral-300 bg-white p-6 text-center" style={d(1)}>
           <Target className="mx-auto mb-3 text-orange-500" size={32} />
           <h2 className="font-semibold">Aucun programme actif</h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            Crée ton premier programme de renforcement adapté à ton objectif de course.
-          </p>
-          <Link
-            href="/programmes/nouveau"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white"
-          >
+          <p className="mt-1 text-sm text-neutral-500">Crée ton programme de renforcement adapté à ton objectif de course.</p>
+          <Link href="/programmes/nouveau" className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">
             <Plus size={16} /> Créer un programme
           </Link>
         </div>
       ) : (
         <>
           <BandeauRetard programme={programmeActif} />
-          <section className="rounded-2xl bg-gradient-to-br from-orange-500 to-violet-600 p-5 text-white shadow-sm">
-            <p className="text-xs uppercase tracking-wide text-white/80">Objectif</p>
-            <h2 className="text-lg font-bold">{labelObjectif(programmeActif.objectif)}</h2>
-            <p className="mt-0.5 text-sm text-white/90">
-              Compétition le {new Date(programmeActif.dateCompetition).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-            </p>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/25">
-              <div className="h-full rounded-full bg-white" style={{ width: `${progression}%` }} />
-            </div>
-            <p className="mt-1.5 text-xs text-white/80">{progression}% du programme complété · {seancesSemaineFaites}/{seancesSemaine.length} séances cette semaine</p>
-          </section>
 
-          <section className="mt-6">
-            <h3 className="mb-2 text-sm font-semibold text-neutral-700">Prochaine séance</h3>
+          {/* Séance à faire : même carte que dans Planning, mise en avant */}
+          <div className="apparait" style={d(1)}>
             {prochaine ? (
-              <SessionCard session={prochaine} />
+              <SessionCard session={prochaine} enAvant />
             ) : (
-              <p className="rounded-xl bg-white p-4 text-sm text-neutral-500">Toutes les séances programmées sont terminées, bravo !</p>
+              <p className="rounded-2xl bg-white p-4 text-sm text-neutral-500 shadow-sm">Toutes les séances programmées sont terminées, bravo ! 🎉</p>
             )}
+          </div>
+
+          {/* Niveau : ligne compacte */}
+          <section className="apparait mt-4 rounded-2xl bg-white p-4 shadow-sm" style={d(2)}>
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="font-semibold">
+                Niveau {niveau.niveau} <span className="font-normal text-neutral-500">· {titreNiveau(niveau.niveau, profile.genre)}</span>
+              </span>
+              <span className="text-xs tabular-nums text-neutral-400">
+                {Math.max(0, stats.xp - niveau.xpNiveau)} / {(niveau.xpSuivant ?? 0) - niveau.xpNiveau} XP
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 transition-[width] duration-1000 ease-out"
+                style={{ width: rempli ? `${Math.round(niveau.progression * 100)}%` : 0 }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-neutral-500">
+              {recompenseTexte ? (
+                <>
+                  Prochain niveau : 🎁 {recompenseTexte}
+                </>
+              ) : (
+                "Une séance rapporte environ 300 XP."
+              )}
+            </p>
           </section>
 
-          <DefisSemaine defis={defis} mission={stats.missionCourante} />
-
-          <section className="mt-6 grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <p className="text-xl font-bold text-orange-600">{stats.total}</p>
-              <p className="text-[11px] text-neutral-500">Séances au total</p>
+          {/* Semaine en cours */}
+          <section className="apparait mt-4 rounded-2xl bg-white p-4 shadow-sm" style={d(3)}>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-sm font-semibold text-neutral-700">Ma semaine</h3>
+              <span className="text-xs text-neutral-400">
+                {faitesSemaine}/{prevuesSemaine} séance{prevuesSemaine > 1 ? "s" : ""}
+              </span>
             </div>
-            <div className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <p className="text-xl font-bold text-violet-600">{stats.streakRecord}</p>
-              <p className="text-[11px] text-neutral-500">Record de série</p>
-            </div>
-            <div className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <p className="text-xl font-bold text-emerald-600">{nombrePaliers(etatBadges(programs))}</p>
-              <p className="text-[11px] text-neutral-500">Badges obtenus</p>
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {semaine.map((j, i) => (
+                <div key={j.date} className="flex flex-col items-center gap-1">
+                  <span className={clsx("text-[10px] font-medium", j.date === today ? "text-orange-600" : "text-neutral-400")}>{JOURS[i]}</span>
+                  <span
+                    className={clsx(
+                      "flex h-9 w-9 items-center justify-center rounded-full text-sm",
+                      j.faite
+                        ? "pop bg-emerald-500 text-white"
+                        : j.ratee
+                          ? "bg-rose-100 text-rose-500"
+                          : j.seances.length
+                            ? "border-2 border-dashed border-orange-300 text-orange-500"
+                            : "bg-neutral-50 text-neutral-300",
+                      j.date === today && !j.faite && "ring-2 ring-orange-400 ring-offset-2"
+                    )}
+                    style={j.faite ? { animationDelay: `${300 + i * 60}ms` } : undefined}
+                  >
+                    {j.faite ? "✓" : j.ratee ? "✕" : j.seances.length ? "•" : ""}
+                  </span>
+                </div>
+              ))}
             </div>
           </section>
+
+          <div className="apparait" style={d(5)}>
+            <DefisSemaine defis={defis} mission={stats.missionCourante} />
+          </div>
+
         </>
       )}
     </main>
