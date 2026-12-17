@@ -1,0 +1,100 @@
+-- Schéma Supabase pour RenforceToi
+-- À exécuter dans l'éditeur SQL de votre projet Supabase (https://app.supabase.com)
+-- Active l'authentification par email/mot de passe dans Authentication > Providers.
+
+create extension if not exists "uuid-ossp";
+
+create table if not exists profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  prenom text not null,
+  date_inscription timestamptz not null default now(),
+  streak_actuelle int not null default 0,
+  streak_record int not null default 0,
+  total_seances_completees int not null default 0,
+  notifications_activees boolean not null default true,
+  heure_rappel text not null default '18:00'
+);
+
+create table if not exists badges (
+  id uuid primary key default uuid_generate_v4(),
+  profile_id uuid not null references profiles(id) on delete cascade,
+  badge_code text not null,
+  nom text not null,
+  description text not null,
+  emoji text not null,
+  date_obtention timestamptz not null default now(),
+  unique (profile_id, badge_code)
+);
+
+create table if not exists programs (
+  id uuid primary key default uuid_generate_v4(),
+  profile_id uuid not null references profiles(id) on delete cascade,
+  nom text not null,
+  objectif text not null check (objectif in ('5km','10km','semi','marathon')),
+  date_competition date not null,
+  date_debut date not null,
+  niveau text not null check (niveau in ('debutant','intermediaire','avance')),
+  vma numeric,
+  seances_par_semaine int not null,
+  jours_disponibles int[] not null,
+  intensite text not null check (intensite in ('legere','moderee','intense')),
+  statut text not null default 'actif' check (statut in ('actif','termine','archive')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sessions (
+  id uuid primary key default uuid_generate_v4(),
+  program_id uuid not null references programs(id) on delete cascade,
+  date date not null,
+  date_initiale date,
+  titre text not null,
+  types_principaux text[] not null,
+  duree_estimee_minutes int not null,
+  semaine int not null,
+  phase text not null check (phase in ('base','developpement','affutage')),
+  status text not null default 'a_venir' check (status in ('a_venir','faite','manquee','deplacee')),
+  feedback_avant jsonb,
+  feedback_apres jsonb,
+  exercises jsonb not null -- liste des exercices + séries (voir types TypeScript SessionExercise[])
+);
+
+create index if not exists idx_sessions_program on sessions(program_id);
+create index if not exists idx_sessions_date on sessions(date);
+create index if not exists idx_programs_profile on programs(profile_id);
+
+-- Row Level Security : chaque utilisateur ne voit/modifie que ses propres données
+alter table profiles enable row level security;
+alter table badges enable row level security;
+alter table programs enable row level security;
+alter table sessions enable row level security;
+
+create policy "profiles_self" on profiles
+  for all using (auth.uid() = id) with check (auth.uid() = id);
+
+create policy "badges_self" on badges
+  for all using (auth.uid() = profile_id) with check (auth.uid() = profile_id);
+
+create policy "programs_self" on programs
+  for all using (auth.uid() = profile_id) with check (auth.uid() = profile_id);
+
+create policy "sessions_self" on sessions
+  for all using (
+    auth.uid() = (select profile_id from programs where programs.id = sessions.program_id)
+  ) with check (
+    auth.uid() = (select profile_id from programs where programs.id = sessions.program_id)
+  );
+
+-- Trigger : crée automatiquement un profil à l'inscription
+create or replace function handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, prenom)
+  values (new.id, coalesce(new.raw_user_meta_data->>'prenom', 'Athlète'));
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure handle_new_user();

@@ -1,0 +1,44 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import StoreProvider from "@/components/StoreProvider";
+import BottomNav from "@/components/BottomNav";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import NotificationManager from "@/components/NotificationManager";
+
+export const metadata: Metadata = {
+  title: "RenforceToi",
+  description: "Suivi de renforcement musculaire pour la préparation à la course à pied",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "RenforceToi",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#FF6B4A",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="fr">
+      <body className="min-h-dvh bg-neutral-50 text-neutral-900 antialiased">
+        <StoreProvider>
+          <div className="mx-auto max-w-md pb-24">{children}</div>
+          <BottomNav />
+        </StoreProvider>
+        <ServiceWorkerRegister />
+        <NotificationManager />
+      </body>
+    </html>
+  );
+}
