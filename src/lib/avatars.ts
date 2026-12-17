@@ -31,7 +31,7 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   { id: "flamant", emoji: "🦩", bg: "bg-pink-400", exclusif: true },
   { id: "papillon", emoji: "🦋", bg: "bg-indigo-400", exclusif: true },
   { id: "paon", emoji: "🦚", bg: "bg-teal-600", exclusif: true },
-  { id: "phenix", emoji: "🐦‍🔥", bg: "bg-orange-600", exclusif: true },
+  { id: "coeur", emoji: "❤️", bg: "bg-rose-200", exclusif: true },
 ];
 
 export function getAvatar(id: string | undefined): AvatarOption {
