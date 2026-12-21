@@ -77,3 +77,24 @@ describe("étapes du fil", () => {
     expect(textes.some((x) => x.includes("débloqué"))).toBe(false);
   });
 });
+
+describe("fil du Club : séances terminées", () => {
+  it("ne garde que les séances, avec leurs étapes en pastilles et leur contenu", async () => {
+    const { filDesSeances, detailSeance } = await import("@/lib/club");
+    const ev = [
+      { id: "u:s:1", membreId: "u", quand: "2026-12-01T10:00:00", emoji: "✅", texte: "a terminé sa séance « Force »" },
+      { id: "u:j:1", membreId: "u", quand: "2026-12-01T10:00:01", emoji: "🐣", texte: "a fait sa toute première séance" },
+      { id: "u:m:2026-11", membreId: "u", quand: "2026-11-28T20:00:00", emoji: "🥇", texte: "a gagné la médaille" },
+    ];
+    const fil = filDesSeances(ev);
+    expect(fil.map((e) => e.id)).toEqual(["u:s:1"]);
+    expect(fil[0].etapes).toEqual(["🐣 fait sa toute première séance"]);
+
+    const d = detailSeance({
+      dureeEstimeeMinutes: 20,
+      exercises: [{ id: "a", exerciseId: "squat", series: [1, 2, 3].map((i) => ({ id: `${i}`, repetitions: 12, reposSecondes: 60 })) }],
+    });
+    expect(d.duree).toBe(20);
+    expect(d.exercices[0]).toEqual({ nom: expect.any(String), detail: "3 × 12 reps" });
+  });
+});

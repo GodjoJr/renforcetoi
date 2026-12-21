@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
   if (!REACTIONS.includes(body.emoji as (typeof REACTIONS)[number])) return NextResponse.json({ error: "Réaction invalide." }, { status: 400 });
-  const { error } = await admin.from("reactions").upsert({ evenement, user_id: user.id, emoji: body.emoji });
+  const { error } = await admin.from("reactions").upsert({ evenement, user_id: user.id, emoji: body.emoji, cree_le: new Date().toISOString() });
   if (error) return NextResponse.json({ error: "Réaction impossible." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

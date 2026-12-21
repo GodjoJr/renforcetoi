@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import clsx from "clsx";
+import Projecteur from "@/components/Projecteur";
 import { useStore } from "@/lib/store";
 import { AVATAR_TUTORIEL, getAvatar } from "@/lib/avatars";
 import { useEtatSync } from "@/lib/sync";
@@ -123,106 +123,36 @@ export default function Tutoriel() {
     );
 
   const e = ETAPES[etape];
+  const c = e.cible;
   return (
     <Projecteur
-      etape={e}
-      numero={etape}
-      total={ETAPES.length}
-      onPasser={terminer}
-      onTerminer={e.bouton ? () => setEtape(etape + 1) : terminer}
-    />
-  );
-}
-
-/** Voile gris percé autour de l'élément à toucher, et bulle blanche qui le désigne. */
-function Projecteur({
-  etape,
-  numero,
-  total,
-  onPasser,
-  onTerminer,
-}: {
-  etape: (typeof ETAPES)[number];
-  numero: number;
-  total: number;
-  onPasser: () => void;
-  onTerminer: () => void;
-}) {
-  const [cadre, setCadre] = useState<DOMRect | null>(null);
-  useEffect(() => {
-    if (!etape.cible) return setCadre(null);
-    const mesurer = () => {
-      const el = document.querySelector(etape.cible!.horsMenu ? `main a[href="${etape.cible!.href}"]` : `nav a[href="${etape.cible!.href}"]`);
-      setCadre(el ? el.getBoundingClientRect() : null);
-    };
-    if (etape.cible.horsMenu) document.querySelector(`main a[href="${etape.cible.href}"]`)?.scrollIntoView({ block: "center" });
-    mesurer();
-    const t = setInterval(mesurer, 400); // suit les changements de mise en page (clavier, rotation)
-    window.addEventListener("resize", mesurer);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener("resize", mesurer);
-    };
-  }, [etape]);
-
-  const m = 6; // marge autour de la zone éclairée
-  const trou = cadre && { x: cadre.left - m, y: cadre.top - m, l: cadre.width + 2 * m, h: cadre.height + 2 * m };
-  const voile = "pointer-events-auto fixed bg-black/55";
-  const enHaut = !!trou && trou.y + trou.h / 2 < window.innerHeight / 2;
-
-  return (
-    <div role="dialog" aria-label={`Tutoriel : ${etape.titre}`} className="pointer-events-none fixed inset-0 z-[70]">
-      {/* Voile en 4 morceaux autour du trou : tout est bloqué sauf l'élément éclairé. */}
-      {trou ? (
-        <>
-          <div className={clsx(voile, "inset-x-0 top-0 z-[70]")} style={{ height: trou.y }} />
-          <div className={clsx(voile, "inset-x-0 bottom-0 z-[70]")} style={{ top: trou.y + trou.h }} />
-          <div className={clsx(voile, "left-0 z-[70]")} style={{ top: trou.y, height: trou.h, width: trou.x }} />
-          <div className={clsx(voile, "right-0 z-[70]")} style={{ top: trou.y, height: trou.h, left: trou.x + trou.l }} />
-          <div className="pointer-events-none fixed z-[70] rounded-2xl ring-4 ring-white" style={{ left: trou.x, top: trou.y, width: trou.l, height: trou.h }} />
-        </>
-      ) : (
-        <div className={clsx(voile, "inset-0 z-[70]")} />
-      )}
-
-      <div
-        className="pop pointer-events-auto fixed inset-x-4 z-[71] mx-auto max-w-sm"
-        style={
-          trou
-            ? enHaut
-              ? { top: trou.y + trou.h + 16 }
-              : { bottom: window.innerHeight - trou.y + 16 }
-            : { bottom: "calc(6rem + env(safe-area-inset-bottom))" }
-        }
-      >
-        <div className="relative rounded-2xl bg-white p-4 shadow-xl">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-600">
-            {numero + 1} / {total} · {etape.titre}
+      selecteur={c && (c.horsMenu ? `main a[href="${c.href}"]` : `nav a[href="${c.href}"]`)}
+      defiler={c?.horsMenu}
+      label={`Tutoriel : ${e.titre}`}
+      entete={`${etape + 1} / ${ETAPES.length} · ${e.titre}`}
+      texte={e.texte}
+      indication={(enHaut) =>
+        c && (
+          <p className="mt-2 text-sm font-semibold text-neutral-900">
+            {enHaut ? "👆" : "👇"} Touche « {c.nom} » pour continuer
           </p>
-          <p className="mt-1 text-sm text-neutral-800">{etape.texte}</p>
-          {etape.cible && (
-            <p className="mt-2 text-sm font-semibold text-neutral-900">
-              {enHaut ? "👆" : "👇"} Touche « {etape.cible.nom} » pour continuer
-            </p>
-          )}
-          <div className="mt-3 flex items-center gap-2">
-            <button onClick={onPasser} className="text-xs text-neutral-400 underline">
-              Passer le tutoriel
+        )
+      }
+      pied={
+        <>
+          <button onClick={terminer} className="text-xs text-neutral-400 underline">
+            Passer le tutoriel
+          </button>
+          {!c && (
+            <button
+              onClick={e.bouton ? () => setEtape(etape + 1) : terminer}
+              className="ml-auto rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white"
+            >
+              {e.bouton ?? "Terminer"}
             </button>
-            {!etape.cible && (
-              <button onClick={onTerminer} className="ml-auto rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
-                {etape.bouton ?? "Terminer"}
-              </button>
-            )}
-          </div>
-          {trou && (
-            <span
-              className={clsx("absolute h-4 w-4 -translate-x-1/2 rotate-45 bg-white", enHaut ? "-top-2" : "-bottom-2")}
-              style={{ left: Math.min(Math.max(trou.x + trou.l / 2 - 16, 24), window.innerWidth - 56) }}
-            />
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

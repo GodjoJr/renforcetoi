@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { estAdmin, estBloque, utilisateurCourant } from "@/lib/supabase/admin";
-import { assainir, membrePersonnage, membreReel, PERSONNAGES, reactionsPersonnages, referenceParDefaut, type Evenement, type Membre } from "@/lib/club";
+import { assainir, filDesSeances, membrePersonnage, membreReel, PERSONNAGES, reactionsPersonnages, referenceParDefaut, type Evenement, type Membre } from "@/lib/club";
 import { computeStats, avatarDebloque, todayISO } from "@/lib/gamification";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
 import { extrasDepuisCodes } from "@/lib/recompenses";
 import { AVATAR_TUTORIEL } from "@/lib/avatars";
 import { AVATAR_PARRAINAGE, codeParrainage, SEANCES_PARRAINAGE } from "@/lib/parrainage";
 import type { DonneesSynchronisees } from "@/lib/store";
+import { visiblesPour } from "@/lib/clubServeur";
 
 export const runtime = "nodejs";
 
@@ -27,19 +28,17 @@ export async function GET() {
   const tous = liste.users.filter((u) => !estBloque(u));
 
   // Visibles : soi-même, ses amis (ajoutés par code) et son parrain / ses filleuls.
-  const { data: liens } = await admin.from("amis").select("ami_id").eq("user_id", moi.id);
-  const amis = new Set((liens ?? []).map((l) => l.ami_id as string));
-  const moiComplet = tous.find((u) => u.id === moi.id);
-  if (moiComplet?.user_metadata?.parrain) amis.add(moiComplet.user_metadata.parrain as string);
-  for (const u of tous) if (u.user_metadata?.parrain === moi.id) amis.add(u.id);
-  const users = tous.filter((u) => u.id === moi.id || amis.has(u.id));
+  const amis = await visiblesPour(admin, moi.id, tous);
+  const users = tous.filter((u) => amis.has(u.id));
   const ids = users.map((u) => u.id);
 
-  const [{ data: lignes }, { data: utilises }, { data: secrets }, { data: reactions }] = await Promise.all([
+  const [{ data: lignes }, { data: utilises }, { data: secrets }, { data: reactions }, { data: messages }] = await Promise.all([
     admin.from("donnees_utilisateur").select("user_id, donnees").in("user_id", ids),
     admin.from("codes_utilises").select("code, user_id").in("user_id", ids),
     admin.from("codes_secrets").select("code, recompenses"),
     admin.from("reactions").select("evenement, user_id, emoji").in("user_id", ids),
+    // Messages des comptes visibles uniquement (table absente = pas de messages, le Club fonctionne quand même).
+    admin.from("messages_club").select("id, evenement, user_id, texte, cree_le").in("user_id", ids).order("cree_le").limit(1000),
   ]);
   const donnees = new Map((lignes ?? []).map((l) => [l.user_id as string, l.donnees as DonneesSynchronisees]));
   const recompensesCode = new Map((secrets ?? []).map((s) => [s.code as string, s.recompenses as string[]]));
@@ -89,8 +88,10 @@ export async function GET() {
     evenements.push(...r.evenements);
   }
 
-  evenements.sort((a, b) => b.quand.localeCompare(a.quand));
-  const fil = evenements.slice(0, 80).map((e) => {
+  const fil = filDesSeances(evenements)
+    .sort((a, b) => b.quand.localeCompare(a.quand))
+    .slice(0, 80)
+    .map((e) => {
     const toutes = [
       ...(reactions ?? []).filter((r) => r.evenement === e.id).map((r) => ({ membreId: r.user_id as string, emoji: r.emoji as string })),
       ...reactionsPersonnages(e),
@@ -105,11 +106,15 @@ export async function GET() {
       if (r.membreId === moi.id) x.moi = true;
       parEmoji.set(r.emoji, x);
     }
-    return { ...e, reactions: [...parEmoji.values()] };
+    const echanges = (messages ?? [])
+      .filter((x) => x.evenement === e.id)
+      .map((x) => ({ id: x.id as string, evenement: e.id, membreId: x.user_id as string, texte: x.texte as string, quand: x.cree_le as string }));
+    return { ...e, reactions: [...parEmoji.values()], messages: echanges };
   });
 
   return NextResponse.json({
     moi: moi.id,
+    admin: estAdmin(moi), // modération : peut supprimer tous les messages
     membres: membres.sort((a, b) => Number(a.fictif) - Number(b.fictif) || b.niveau - a.niveau),
     evenements: fil,
     parrainage: {

@@ -186,6 +186,7 @@ export default function ProfilPage() {
                 onClick={() => setProgrammeEdite(programmeEdite === p.id ? null : p.id)}
                 className={`flex w-10 shrink-0 items-center justify-center ${programmeEdite === p.id ? "text-orange-600" : "text-neutral-400"}`}
                 aria-label={`Modifier le programme ${p.nom}`}
+                data-visite="reglages"
                 aria-expanded={programmeEdite === p.id}
               >
                 <Pencil size={16} />
@@ -381,6 +382,12 @@ export default function ProfilPage() {
       )}
 
       <MesDonnees />
+      <button
+        onClick={() => window.dispatchEvent(new Event("renforcetoi:nouveautes"))}
+        className="mt-3 w-full rounded-xl border border-neutral-200 bg-white py-3 text-sm font-medium text-neutral-600"
+      >
+        ✨ Voir les nouveautés
+      </button>
       <button
         onClick={() => window.dispatchEvent(new Event("renforcetoi:tutoriel"))}
         className="mt-3 w-full rounded-xl border border-neutral-200 bg-white py-3 text-sm font-medium text-neutral-600"

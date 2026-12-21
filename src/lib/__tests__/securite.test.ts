@@ -43,3 +43,12 @@ describe("inscription sur invitation uniquement", () => {
     expect(parrainDepuisCode("code-admin-general", membres)).toBeNull();
   });
 });
+
+describe("suivi des erreurs", () => {
+  it("décrit les rejets qui ne sont pas des Error", async () => {
+    const { decrireValeur } = await import("@/lib/erreurs");
+    expect(decrireValeur(undefined)).toBe("Rejet sans motif (undefined)");
+    expect(decrireValeur("oups")).toBe("oups");
+    expect(decrireValeur({ code: 42 })).toBe('Valeur non-Error (Object) : {"code":42}');
+  });
+});

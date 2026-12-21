@@ -6,6 +6,7 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import BandeauHorsLigne from "@/components/BandeauHorsLigne";
 import SuiviErreurs from "@/components/SuiviErreurs";
 import Tutoriel from "@/components/Tutoriel";
+import QuoiDeNeuf from "@/components/QuoiDeNeuf";
 
 export const metadata: Metadata = {
   title: "RenforceToi",
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto max-w-md pb-24">{children}</div>
           <BottomNav />
           <Tutoriel />
+          <QuoiDeNeuf />
         </StoreProvider>
         <ServiceWorkerRegister />
       </body>

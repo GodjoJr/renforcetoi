@@ -1,6 +1,7 @@
 import type { Genre, Program, Session } from "@/types";
 import { accord, addDays, computeStats, niveauPour, todayISO, XP, type GamiStats } from "./gamification";
 import { titresDe } from "./titres";
+import { getExercise } from "./exerciseLibrary";
 
 // Club : membres (vrais comptes + personnages fictifs) et fil d'activité.
 // Tout est calculé (aucun message libre) : les événements viennent des
@@ -29,6 +30,52 @@ export interface Evenement {
   emoji: string;
   texte: string; // sans le prénom (« a terminé sa séance … »)
   commentaire?: string; // commentaire de fin de séance, partagé avec les amis
+  seance?: DetailSeance; // séances terminées : contenu, visible en dépliant le bandeau
+  etapes?: string[]; // étapes marquantes atteintes avec cette séance (« 🔥 3 séances d'affilée »)
+}
+
+export interface DetailSeance {
+  duree: number; // minutes estimées
+  exercices: { nom: string; detail: string }[];
+}
+
+/** Message laissé par un ami sous une séance du fil. */
+export interface MessageClub {
+  id: string;
+  evenement: string;
+  membreId: string;
+  texte: string;
+  quand: string;
+}
+
+/** Contenu public d'une séance : noms des exercices et séries résumées (rien d'autre). */
+export function detailSeance(s: Pick<Session, "exercises" | "dureeEstimeeMinutes">): DetailSeance {
+  return {
+    duree: s.dureeEstimeeMinutes,
+    exercices: s.exercises.flatMap((se) => {
+      const ex = getExercise(se.exerciseId);
+      if (!ex || se.series.length === 0) return [];
+      const effort = (x: (typeof se.series)[number]) => (x.repetitions ? `${x.repetitions} reps` : `${x.dureeSecondes} s`);
+      const identiques = se.series.every((x) => effort(x) === effort(se.series[0]));
+      return [{ nom: ex.nom, detail: identiques ? `${se.series.length} × ${effort(se.series[0])}` : se.series.map(effort).join(" / ") }];
+    }),
+  };
+}
+
+/**
+ * Fil du Club : uniquement les séances terminées. Les étapes marquantes
+ * (paliers, séries, niveaux) deviennent des pastilles de la séance qui les a
+ * déclenchées ; les médailles du mois n'apparaissent plus dans le fil.
+ */
+export function filDesSeances(evenements: Evenement[]): Evenement[] {
+  const seances = evenements.filter((e) => e.id.includes(":s:")).map((e) => ({ ...e, etapes: [] as string[] }));
+  for (const e of evenements) {
+    if (!/:[jrn]:/.test(e.id)) continue;
+    const quand = e.quand.replace(/:01$/, ":00");
+    const s = seances.find((x) => x.membreId === e.membreId && x.quand === quand);
+    if (s) s.etapes.push(`${e.emoji} ${e.texte.replace(/^a /, "").replace(/^est /, "")}`);
+  }
+  return seances.map(({ etapes, ...e }) => (etapes.length ? { ...e, etapes } : e));
 }
 
 const COMMENTAIRE_MAX = 280;
@@ -65,7 +112,7 @@ const heureDe = (cle: string, min = 7, max = 21) => {
 };
 
 /** Événements communs à tous : séance, niveau, déblocage, médaille. */
-type Faite = { id: string; jour: string; titre?: string; commentaire?: string; manquee?: boolean };
+type Faite = { id: string; jour: string; titre?: string; commentaire?: string; manquee?: boolean; seance?: DetailSeance };
 
 const PALIERS_SEANCES = [1, 5, 10, 15, 20, 24, 30, 40, 50, 75, 100, 150, 200];
 const PALIER_SERIE = 3; // série annoncée tous les 3 (3, 6, 9…)
@@ -97,6 +144,7 @@ function evenementsProgression(membreId: string, genre: Genre | undefined, suite
       emoji: "✅",
       texte: f.titre ? `a terminé sa séance « ${f.titre} »` : "a terminé sa séance",
       commentaire: nettoyerCommentaire(f.commentaire),
+      ...(f.seance ? { seance: f.seance } : {}),
     });
     // Étapes : affichées juste après la séance (une seconde plus tard pour l'ordre du fil).
     const apres = quand.replace(/:00$/, ":01");
@@ -176,7 +224,7 @@ export function membrePersonnage(
   const sessions = seancesPersonnage(p, reference, today, maintenant);
   const stats = computeStats([{ id: p.id, createdAt: "", statut: "actif", sessions } as unknown as Program], undefined, today);
   const titres = titresDe(stats, p.genre, today).map((t) => `${t.emoji} ${t.nom}`);
-  const faites = sessions.map((s) => ({ id: s.id, jour: s.date, titre: s.titre, manquee: s.status !== "faite", commentaire: hasard(`${p.id}:c:${s.id}`) < 0.3 ? COMMENTAIRES_PERSONNAGES[graine(`${p.id}:cc:${s.id}`) % COMMENTAIRES_PERSONNAGES.length] : undefined }));
+  const faites = sessions.map((s) => ({ id: s.id, jour: s.date, titre: s.titre, manquee: s.status !== "faite", seance: detailSeance(s), commentaire: hasard(`${p.id}:c:${s.id}`) < 0.3 ? COMMENTAIRES_PERSONNAGES[graine(`${p.id}:cc:${s.id}`) % COMMENTAIRES_PERSONNAGES.length] : undefined }));
   const niveauApres = (k: number) => niveauPour(k * (XP.seance + XP.jourPrevu) + Math.floor(k / XP.serieTous) * XP.serie).niveau;
   return {
     // Niveau affiché borné selon l'elo : environ 3-4 (400), 5-7 (800), 8-10 (1200).
@@ -222,7 +270,7 @@ export function membreReel(
   const faites = donnees.programs
     .flatMap((p) => p.sessions)
     .filter((s) => s.status === "faite" || s.status === "manquee" || s.date < today)
-    .map((s) => ({ id: s.id, jour: s.status === "faite" ? (s.dateRealisation ?? s.date) : s.date, titre: s.titre, manquee: s.status !== "faite", commentaire: s.feedbackApres?.commentaire }))
+    .map((s) => ({ id: s.id, jour: s.status === "faite" ? (s.dateRealisation ?? s.date) : s.date, titre: s.titre, manquee: s.status !== "faite", seance: s.status === "faite" ? detailSeance(s) : undefined, commentaire: s.feedbackApres?.commentaire }))
     .sort((a, b) => a.jour.localeCompare(b.jour));
   const niveauApres = (k: number) => niveauPour(k * (XP.seance + XP.jourPrevu) + Math.floor(k / XP.serieTous) * XP.serie).niveau;
   const evenements = evenementsProgression(user.id, donnees.genre, faites, niveauApres, addDays(today, -JOURS_FIL));

@@ -222,3 +222,17 @@ alter table donnees_utilisateur add constraint donnees_taille_max check (pg_colu
 --     delete from public.erreurs where cree_le < now() - interval '90 days';
 --     delete from public.signalements where cree_le < now() - interval '90 days';
 --   $$);
+
+-- Messages du Club : un mot laissé par un ami sous une séance terminée.
+-- Accès uniquement par le serveur (clé service_role) ; supprimés avec le compte.
+create table if not exists messages_club (
+  id uuid primary key default gen_random_uuid(),
+  evenement text not null check (char_length(evenement) <= 120),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  texte text not null check (char_length(texte) between 1 and 280),
+  cree_le timestamptz not null default now()
+);
+create index if not exists messages_club_evenement on messages_club (evenement);
+create index if not exists messages_club_user on messages_club (user_id, cree_le);
+alter table messages_club enable row level security;
+grant select, insert, update, delete on public.messages_club to service_role;

@@ -124,3 +124,13 @@ describe("échauffement", () => {
     }
   });
 });
+
+describe("notes de patch", () => {
+  it("par version mineure uniquement (1.X), pas pour les 1.X.Y", async () => {
+    const { nouveautesDepuis, NOUVEAUTES } = await import("@/lib/nouveautes");
+    expect(nouveautesDepuis("1.8.1")).toEqual(NOUVEAUTES);
+    expect(nouveautesDepuis("1.9")).toEqual([]);
+    expect(nouveautesDepuis("1.9.4")).toEqual([]); // un correctif 1.9.x ne réaffiche rien
+    expect(nouveautesDepuis(null)).toEqual(NOUVEAUTES);
+  });
+});

@@ -159,3 +159,45 @@ test("réglages du programme : se ferment après l'enregistrement", async ({ pag
   await expect(page.getByRole("button", { name: "Enregistrer les modifications" })).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Séances à venir mises à jour" })).toBeVisible();
 });
+
+test("quoi de neuf : pas pendant le tutoriel, puis fenêtre et visite guidée", async ({ page }) => {
+  await page.goto("/");
+  // Première connexion : seul le tutoriel s'affiche.
+  await expect(page.getByRole("dialog", { name: "Tutoriel : Bienvenue" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Quoi de neuf ?" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Passer le tutoriel" }).click();
+  await page.getByRole("button", { name: "C'est parti !" }).click();
+  await expect(page.getByRole("dialog", { name: "Quoi de neuf ?" })).toHaveCount(0);
+
+  // Une seule fois par mise à jour : simule un appareil resté sur une ancienne version.
+  await page.evaluate(() => localStorage.setItem("renforcetoi-nouveautes-vues", "1.0.0"));
+  await page.reload();
+  const fenetre = page.getByRole("dialog", { name: "Quoi de neuf ?" });
+  await expect(fenetre).toBeVisible();
+  await page.screenshot({ path: "node_modules/.cache/playwright/quoi-de-neuf.png" });
+  await fenetre.getByRole("button", { name: "Voir les changements" }).click();
+
+  await expect(page.getByRole("dialog", { name: "Nouveautés : Notifications du Club" })).toBeVisible();
+  await expect(page).toHaveURL(/\/club/);
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page.getByRole("dialog", { name: "Nouveautés : Les séances de tes amis" })).toBeVisible();
+  await expect(page.getByText("Bravo, belle régularité !")).toBeVisible();
+  await page.screenshot({ path: "node_modules/.cache/playwright/visite-club.png" });
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page.getByRole("dialog", { name: "Nouveautés : Réagir et écrire" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "node_modules/.cache/playwright/visite-echanges.png" });
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page).toHaveURL(/\/profil/);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("dialog", { name: "Quoi de neuf ?" })).toHaveCount(0);
+  // Déjà vue : plus rien au rechargement, mais toujours accessible depuis le Profil.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /Bon|Bonjour|Bonsoir/ }).first()).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Quoi de neuf ?" })).toHaveCount(0);
+  await page.goto("/profil");
+  await page.getByRole("button", { name: "✨ Voir les nouveautés" }).click();
+  await expect(page.getByRole("dialog", { name: "Quoi de neuf ?" })).toBeVisible();
+});

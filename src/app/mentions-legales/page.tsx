@@ -53,7 +53,7 @@ export default function MentionsLegalesPage() {
             Ressentis (sommeil, fatigue, courbatures, douleur) : <strong>données de santé</strong>, enregistrées uniquement avec ton accord explicite, pour
             adapter tes séances. Sans accord, ils servent à adapter la séance du jour mais ne sont pas conservés.
           </li>
-          <li>Club : prénom, avatar, niveau, séances terminées et commentaires, visibles uniquement par tes amis.</li>
+          <li>Club : prénom, avatar, niveau, séances terminées (avec leurs exercices), commentaires, réactions et messages, visibles uniquement par tes amis. Tu peux supprimer tes messages à tout moment ; ils sont effacés avec ton compte.</li>
           <li>Notifications (si tu les actives) : adresse d&apos;abonnement de l&apos;appareil, heure et fuseau horaire.</li>
           <li>Signalements et erreurs techniques : message, page, type d&apos;appareil et version de l&apos;app, pour corriger les problèmes.</li>
           <li>Sécurité : adresse IP en cas d&apos;échec d&apos;inscription, pour limiter les tentatives abusives.</li>

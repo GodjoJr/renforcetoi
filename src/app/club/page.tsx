@@ -5,33 +5,23 @@ import clsx from "clsx";
 import Avatar from "@/components/Avatar";
 import { useVoirPlus } from "@/components/VoirPlus";
 import { useStore } from "@/lib/store";
-import { REACTIONS, type Evenement, type Membre } from "@/lib/club";
-import { TITRES_POSSIBLES } from "@/lib/titres";
+import type { Membre } from "@/lib/club";
+import BandeauSeance, { type SeanceDuFil } from "@/components/BandeauSeance";
+import { CLE_CLUB_VU, clubVuLe, useNouveautesClub } from "@/lib/etatClub";
+import { useVisiteNouveautes } from "@/lib/nouveautes";
+import DemoClub from "@/components/DemoClub";
+import type { NouveauteClub } from "@/lib/clubServeur";
 import { AVATAR_PARRAINAGE_ID } from "@/lib/avatars";
 
-interface ReactionAffichee {
-  emoji: string;
-  qui: string[];
-  ids: string[];
-  moi: boolean;
-}
 interface Club {
   moi: string;
+  admin?: boolean;
   membres: Membre[];
-  evenements: (Evenement & { reactions: ReactionAffichee[] })[];
+  evenements: SeanceDuFil[];
   parrainage: { code: string; filleuls: { prenom: string; seances: number }[]; objectif: number; recompense: boolean };
 }
 
 const CLE_CACHE = "renforcetoi-club";
-
-function depuis(quand: string): string {
-  const min = Math.round((Date.now() - new Date(quand).getTime()) / 60000);
-  if (min < 60) return `il y a ${Math.max(1, min)} min`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `il y a ${h} h`;
-  const j = Math.round(h / 24);
-  return j === 1 ? "hier" : `il y a ${j} jours`;
-}
 
 export default function ClubPage() {
   const [club, setClub] = useState<Club | null>(null);
@@ -42,7 +32,6 @@ export default function ClubPage() {
   const masquer = useStore((s) => !!s.profile.masquerPersonnages);
   const [codeAmi, setCodeAmi] = useState("");
   const [messageAmi, setMessageAmi] = useState("");
-  const [picker, setPicker] = useState<string | null>(null);
 
   const charger = useCallback(async () => {
     try {
@@ -63,6 +52,25 @@ export default function ClubPage() {
     charger();
   }, [charger]);
 
+  // Pourquoi la pastille : réactions et messages d'amis reçus depuis la dernière visite.
+  const [nouveautes, setNouveautes] = useState<NouveauteClub[]>([]);
+  const visite = useVisiteNouveautes((s) => s.etape !== null);
+  const profil = useStore((s) => s.profile);
+  const moiDemo: Membre = { id: "demo-moi", prenom: profil.prenom || "Toi", avatarId: profil.avatarId ?? "renard", cadreId: profil.cadreId ?? "aucun", niveau: 1, titre: null, titres: [], fictif: false };
+  const [nbNouveautes, setNbNouveautes] = useState(3); // lignes affichées dans l'encart (+ « Voir plus »)
+  useEffect(() => {
+    useNouveautesClub.getState().set(0);
+    const depuis = clubVuLe();
+    fetch(`/api/club/nouveautes?depuis=${encodeURIComponent(depuis)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setNouveautes(d.nouveautes ?? []);
+        localStorage.setItem(CLE_CLUB_VU, new Date().toISOString());
+      })
+      .catch(() => {});
+  }, []);
+
   // Parrainage réussi : l'avatar exclusif est ajouté au profil (et synchronisé).
   useEffect(() => {
     if (!club?.parrainage.recompense || codesActives?.some((c) => c.code === "PARRAINAGE")) return;
@@ -70,6 +78,30 @@ export default function ClubPage() {
       codesActives: [...(codesActives ?? []), { code: "PARRAINAGE", recompenses: [`avatar:${AVATAR_PARRAINAGE_ID}`], date: new Date().toISOString() }],
     });
   }, [club, codesActives, updateProfile]);
+
+  async function envoyerMessage(e: SeanceDuFil, texte: string): Promise<string | null> {
+    const res = await fetch("/api/club/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ evenement: e.id, texte }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok) return data?.error ?? "Message impossible (réseau ?).";
+    setClub((c) =>
+      c && {
+        ...c,
+        evenements: c.evenements.map((x) =>
+          x.id === e.id ? { ...x, messages: [...(x.messages ?? []), { id: data.id, evenement: e.id, membreId: c.moi, texte: data.texte, quand: data.quand }] } : x
+        ),
+      }
+    );
+    return null;
+  }
+
+  function supprimerMessage(e: SeanceDuFil, id: string) {
+    setClub((c) => c && { ...c, evenements: c.evenements.map((x) => (x.id === e.id ? { ...x, messages: (x.messages ?? []).filter((m) => m.id !== id) } : x)) });
+    fetch(`/api/club/message?id=${id}`, { method: "DELETE" }).catch(() => {});
+  }
 
   async function reagir(e: Club["evenements"][number], emoji: string) {
     if (!club) return;
@@ -135,6 +167,7 @@ export default function ClubPage() {
       <div className="mx-auto max-w-md px-4 pt-6">
         <h1 className="text-2xl font-bold">Club</h1>
         <p className="mt-6 text-sm text-neutral-400">{horsLigne ? "Le club nécessite le réseau." : "Chargement…"}</p>
+        {visite && <DemoClub moi={moiDemo} />}
       </div>
     );
 
@@ -196,80 +229,72 @@ export default function ClubPage() {
         </div>
       </section>
 
+      {visite && <DemoClub moi={moiDemo} />}
+
+      {nouveautes.length > 0 && !visite && (
+        <section role="status" className="pop mt-5 rounded-2xl border border-orange-200 bg-orange-50 p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-orange-900">🔔 Depuis ta dernière visite ({nouveautes.length})</p>
+            <button onClick={() => setNouveautes([])} className="text-xs font-medium text-orange-700 underline">
+              OK
+            </button>
+          </div>
+          <ul className="mt-1.5 max-h-64 space-y-1 overflow-y-auto">
+            {nouveautes.slice(0, nbNouveautes).map((n, i) => {
+              const titre = club.evenements.find((e) => e.id === n.evenement)?.texte.match(/« (.*) »/)?.[1] ?? "ta séance";
+              return (
+                <li key={i}>
+                  <button
+                    onClick={() => document.getElementById(`seance-${n.evenement}`)?.scrollIntoView({ behavior: "smooth" })}
+                    className="w-full truncate text-left text-xs text-orange-950"
+                  >
+                    <span className="font-semibold">{n.prenom}</span>{" "}
+                    {n.type === "reaction" ? (
+                      <>
+                        a réagi {n.emoji} à « {titre} »
+                      </>
+                    ) : (
+                      <>
+                        t&apos;a écrit sur « {titre} » : <span className="italic">“{n.texte}”</span>
+                      </>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {nouveautes.length > nbNouveautes && (
+            <button onClick={() => setNbNouveautes((n) => n + 10)} className="mt-1.5 text-[11px] font-semibold text-orange-800 underline">
+              Voir plus ({nouveautes.length - nbNouveautes})
+            </button>
+          )}
+        </section>
+      )}
+
       {/* 2. Fil d'activité, par jour */}
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Activité</h2>
+        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Séances de tes amis</h2>
         {groupes.length === 0 && (
-          <p className="rounded-xl bg-white p-4 text-sm text-neutral-400 shadow-sm">Pas encore d&apos;activité : ajoute un ami ou fais ta prochaine séance !</p>
+          <p className="rounded-xl bg-white p-4 text-sm text-neutral-400 shadow-sm">Pas encore de séance : ajoute un ami ou fais ta prochaine séance !</p>
         )}
         {groupes.map((g) => (
           <div key={g.jour} className="mb-4">
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400 first-letter:uppercase">{g.jour}</p>
-            <div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white shadow-sm">
-              {g.items.map((e) => {
-                const m = membre(e.membreId)!;
-                const moi = m.id === club.moi;
-                const ouvert = picker === e.id;
-                return (
-                  <div key={e.id} className="p-3">
-                    <div className="flex items-start gap-3">
-                      <Avatar avatarId={m.avatarId} cadreId={m.cadreId} taille="xs" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-snug">
-                          <span className="font-semibold">{moi ? "Tu" : m.prenom}</span>{" "}
-                          {moi ? e.texte.replace(/^a /, "as ").replace(/^est /, "es ") : e.texte} {e.emoji}
-                        </p>
-                        {e.commentaire && (
-                          <p className="mt-1.5 whitespace-pre-line break-words rounded-xl rounded-tl-sm bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
-                            {e.commentaire}
-                          </p>
-                        )}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          {e.reactions.map((r) => (
-                            <span
-                              key={r.emoji}
-                              title={r.qui.join(", ")}
-                              className={clsx("rounded-full px-2 py-0.5 text-xs", r.moi ? "bg-orange-100 ring-1 ring-orange-300" : "bg-neutral-100")}
-                            >
-                              {r.emoji} {r.qui.length}
-                            </span>
-                          ))}
-                          <span className="text-[11px] text-neutral-400">{depuis(e.quand)}</span>
-                          {!horsLigne && !moi && (
-                            <button
-                              onClick={() => setPicker(ouvert ? null : e.id)}
-                              className="ml-auto rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500"
-                              aria-label="Réagir"
-                            >
-                              {ouvert ? "✕" : "＋😊"}
-                            </button>
-                          )}
-                        </div>
-                        {ouvert && (
-                          <div className="mt-2 flex gap-1">
-                            {REACTIONS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                onClick={() => {
-                                  reagir(e, emoji);
-                                  setPicker(null);
-                                }}
-                                aria-label={`Réagir ${emoji}`}
-                                className={clsx(
-                                  "rounded-full px-2 py-1 text-lg transition-transform active:scale-125",
-                                  e.reactions.find((r) => r.moi)?.emoji === emoji ? "bg-orange-100" : "bg-neutral-50"
-                                )}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="space-y-2">
+              {g.items.map((e) => (
+                <BandeauSeance
+                  key={`${e.id}-${nouveautes.some((n) => n.evenement === e.id)}`}
+                  e={e}
+                  membre={membre}
+                  moiId={club.moi}
+                  admin={!!club.admin}
+                  horsLigne={horsLigne}
+                  onReagir={(emoji) => reagir(e, emoji)}
+                  onMessage={(texte) => envoyerMessage(e, texte)}
+                  onSupprimerMessage={(id) => supprimerMessage(e, id)}
+                  nouveau={nouveautes.some((n) => n.evenement === e.id)}
+                />
+              ))}
             </div>
           </div>
         ))}
@@ -282,7 +307,7 @@ export default function ClubPage() {
           <UserPlus size={16} /> Amis
         </h2>
         <p className="mt-1 text-xs text-neutral-500">Partage ton code ou entre celui d&apos;un proche pour suivre vos séances.</p>
-        <div className="mt-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3">
+        <div data-visite="inviter" className="mt-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3">
           <p className="text-xs font-semibold text-sky-900">Inviter un ami sur l&apos;application</p>
           <p className="mt-0.5 text-[11px] text-sky-800">
             Il reçoit le lien d&apos;inscription et ton code (déjà rempli s&apos;il ouvre le lien). Vous serez amis dans le Club.
@@ -336,18 +361,6 @@ export default function ClubPage() {
           </div>
         </div>
       </section>
-
-      {/* 4. Titres à obtenir (repliable) */}
-      <details className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
-        <summary className="cursor-pointer text-sm font-semibold text-neutral-700">Titres à obtenir</summary>
-        <ul className="mt-2 space-y-1.5">
-          {TITRES_POSSIBLES.map((t) => (
-            <li key={t.nom} className="text-xs text-neutral-500">
-              {t.emoji} <span className="font-medium text-neutral-700">{t.nom}</span> · {t.description}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

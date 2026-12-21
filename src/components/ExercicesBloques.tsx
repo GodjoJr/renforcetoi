@@ -9,7 +9,7 @@ export default function ExercicesBloques() {
   const debloquer = useStore((s) => s.debloquerExercice);
 
   return (
-    <details className="group rounded-2xl border border-neutral-200 px-4 py-2.5">
+    <details data-visite="exercices-bloques" className="group rounded-2xl border border-neutral-200 px-4 py-2.5">
       <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-neutral-500">
         <span>🚫 Exercices bloqués ({bloques.length})</span>
         <ChevronDown size={14} className="transition-transform group-open:rotate-180" />

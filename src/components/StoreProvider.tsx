@@ -7,6 +7,7 @@ import { naviguerEnRechargeant } from "@/lib/navigation";
 import SyncManager from "@/components/SyncManager";
 import { prechargerModules } from "@/lib/modulesDifferes";
 import { useMessagesAdmin } from "@/lib/etatAdmin";
+import { CLE_CLUB_VU, clubVuLe, useNouveautesClub } from "@/lib/etatClub";
 import { majHeurePush } from "@/lib/push";
 
 // Pages accessibles sans être connecté (le reste redirige vers /login).
@@ -55,7 +56,9 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
         resetToGuest();
         // Données d'autres personnes (Club) mises en cache : effacées de l'appareil.
         localStorage.removeItem("renforcetoi-club");
+        localStorage.removeItem(CLE_CLUB_VU);
         useMessagesAdmin.getState().set(0);
+        useNouveautesClub.getState().set(0);
       }
       setAuthChecked(true);
     });
@@ -70,10 +73,12 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
     if (!supabase || !connecte || !authChecked) return;
     const verifier = async () => {
       try {
-        const res = await fetch("/api/compte/statut", { cache: "no-store" });
+        const res = await fetch(`/api/compte/statut?clubVu=${encodeURIComponent(clubVuLe())}`, { cache: "no-store" });
         if (!res.ok) return;
-        const { bloque, messages } = await res.json();
+        const { bloque, messages, club } = await res.json();
         useMessagesAdmin.getState().set(messages ?? 0);
+        // Sur la page Club, les nouveautés sont affichées directement : pas de pastille.
+        if (!window.location.pathname.startsWith("/club")) useNouveautesClub.getState().set(club ?? 0);
         if (bloque) {
           await supabase.auth.signOut({ scope: "local" });
           naviguerEnRechargeant("/login?bloque=1");
