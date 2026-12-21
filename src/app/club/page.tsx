@@ -107,15 +107,22 @@ export default function ClubPage() {
     charger();
   }
 
+  /** Invitation : lien d'inscription (code pré-rempli) + code, partagé ou copié. */
+  function texteInvitation() {
+    const code = club!.parrainage.code;
+    const lien = `${window.location.origin}/login?invitation=${encodeURIComponent(code)}`;
+    return `Rejoins-moi sur RenforceToi, le renfo pour les coureurs ! 💪\nInscris-toi ici : ${lien}\nMon code d'invitation : ${code}`;
+  }
+  async function copierInvitation() {
+    if (!club) return;
+    await navigator.clipboard.writeText(texteInvitation()).catch(() => {});
+    setCopie(true);
+    setTimeout(() => setCopie(false), 2500);
+  }
   async function partager() {
     if (!club) return;
-    const texte = `Rejoins-moi sur RenforceToi ! Inscris-toi avec mon code ${club.parrainage.code} : https://renforcetoi.vercel.app`;
-    if (navigator.share) await navigator.share({ text: texte }).catch(() => {});
-    else {
-      await navigator.clipboard.writeText(club.parrainage.code).catch(() => {});
-      setCopie(true);
-      setTimeout(() => setCopie(false), 2000);
-    }
+    if (navigator.share) await navigator.share({ title: "RenforceToi", text: texteInvitation() }).catch(() => {});
+    else await copierInvitation();
   }
 
   // Fil filtré (réglage du Profil) puis paginé : 15 événements à la fois.
@@ -275,11 +282,31 @@ export default function ClubPage() {
           <UserPlus size={16} /> Amis
         </h2>
         <p className="mt-1 text-xs text-neutral-500">Partage ton code ou entre celui d&apos;un proche pour suivre vos séances.</p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="flex-1 rounded-lg bg-neutral-50 px-3 py-2 text-center font-mono text-sm font-bold tracking-wider">{club.parrainage.code}</span>
-          <button onClick={partager} className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white">
-            {"share" in navigator ? <Share2 size={15} /> : <Copy size={15} />} {copie ? "Copié" : "Partager"}
-          </button>
+        <div className="mt-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3">
+          <p className="text-xs font-semibold text-sky-900">Inviter un ami sur l&apos;application</p>
+          <p className="mt-0.5 text-[11px] text-sky-800">
+            Il reçoit le lien d&apos;inscription et ton code (déjà rempli s&apos;il ouvre le lien). Vous serez amis dans le Club.
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="flex-1 rounded-lg bg-white px-3 py-2 text-center font-mono text-sm font-bold tracking-wider">{club.parrainage.code}</span>
+            <button
+              onClick={copierInvitation}
+              aria-label="Copier le lien et le code"
+              className="flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 py-2 text-sm font-semibold text-sky-700"
+            >
+              <Copy size={15} />
+            </button>
+            {"share" in navigator && (
+              <button onClick={partager} className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white">
+                <Share2 size={15} /> Inviter
+              </button>
+            )}
+          </div>
+          {copie && (
+            <p role="status" className="mt-1.5 text-[11px] font-medium text-emerald-700">
+              ✅ Lien et code copiés : colle-les dans un message.
+            </p>
+          )}
         </div>
         <form onSubmit={ajouterAmi} className="mt-2 flex gap-2">
           <input

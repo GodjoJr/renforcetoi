@@ -13,14 +13,16 @@ function LoginForm() {
   const next = searchParams.get("next") || "/";
   const supabase = getSupabaseClient();
 
-  const [mode, setMode] = useState<"connexion" | "inscription" | "oubli">("connexion");
+  // Lien d'invitation (/login?invitation=AMI-XXXXXX) : inscription avec le code déjà rempli.
+  const invitation = (searchParams.get("invitation") ?? "").trim().toUpperCase().slice(0, 40);
+  const [mode, setMode] = useState<"connexion" | "inscription" | "oubli">(invitation ? "inscription" : "connexion");
   const [info, setInfo] = useState("");
   const [voirMdp, setVoirMdp] = useState(false);
-  const [voirCode, setVoirCode] = useState(false);
+  const [voirCode, setVoirCode] = useState(!!invitation);
   const [prenom, setPrenom] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const [inviteCode, setInviteCode] = useState(invitation);
   const [erreur, setErreur] = useState(
     searchParams.get("bloque") ? "Ton compte a été bloqué. Contacte l'administrateur de l'application." : ""
   );
@@ -236,7 +238,7 @@ function LoginForm() {
               <input
                 type={voirCode ? "text" : "password"}
                 required
-                placeholder="Code d'invitation ou de parrainage"
+                placeholder="Code d'invitation d'un ami (AMI-XXXXXX)"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
                 className="w-full rounded-xl border border-neutral-200 p-3 pr-11 text-sm"
@@ -287,7 +289,7 @@ function LoginForm() {
 
         {mode === "inscription" && (
           <p className="mt-3 text-center text-xs text-neutral-400">
-            Le code d&apos;invitation t&apos;est communiqué directement par l&apos;administrateur de l&apos;application.
+            L&apos;inscription se fait uniquement sur invitation : demande à un ami inscrit son code (Club → Inviter un ami).
           </p>
         )}
         {mode === "inscription" && (

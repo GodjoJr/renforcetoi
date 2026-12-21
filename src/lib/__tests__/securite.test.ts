@@ -30,3 +30,16 @@ describe("retrait du consentement santé", () => {
     expect(useStore.getState().profile.consentementSante).toBe(false);
   });
 });
+
+describe("inscription sur invitation uniquement", () => {
+  it("n'accepte que le code AMI d'un compte existant", async () => {
+    const { codeParrainage, parrainDepuisCode } = await import("@/lib/parrainage");
+    const membres = [{ id: "u1" }, { id: "u2" }];
+    expect(parrainDepuisCode(codeParrainage("u2"), membres)?.id).toBe("u2");
+    expect(parrainDepuisCode(codeParrainage("u2").toLowerCase(), membres)?.id).toBe("u2");
+    expect(parrainDepuisCode(codeParrainage("inconnu"), membres)).toBeNull(); // format valide, compte inexistant
+    expect(parrainDepuisCode("AMI-AAAAAA", membres)).toBeNull();
+    expect(parrainDepuisCode("", membres)).toBeNull();
+    expect(parrainDepuisCode("code-admin-general", membres)).toBeNull();
+  });
+});

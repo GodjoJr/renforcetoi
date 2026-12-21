@@ -71,10 +71,10 @@ L'application est **privée et réservée à un petit groupe** (10 à 15 personn
 6. Copiez `.env.local.example` en `.env.local` et renseignez :
    - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (jamais exposée au navigateur, jamais commitée)
-   - `SIGNUP_INVITE_CODE` : une chaîne longue et aléatoire, par exemple générée avec `openssl rand -hex 16`
+   - (`SIGNUP_INVITE_CODE` n'est plus utilisé : l'inscription se fait uniquement avec le code AMI-XXXXXX d'un membre, visible dans le Club)
    - `CODES_SECRETS` (facultatif) : codes à distribuer, saisis dans Profil > Code secret. Format `CODE=recompense[+recompense];AUTRE=...`, avec `avatar:<id>` ou `xp:<nombre>`. Ex. `NOEL2026=avatar:renne+xp:200;BIENVENUE=xp:100`. Après modification dans Vercel, redéployer. Chaque code ne sert qu'une fois par compte (table `codes_utilises`, à créer en exécutant la fin de `supabase/schema.sql`).
    - `MAX_USERS` (par défaut 15)
-7. Sur Vercel, renseignez ces mêmes variables dans Project Settings > Environment Variables (ne mettez jamais `SUPABASE_SERVICE_ROLE_KEY` ou `SIGNUP_INVITE_CODE` dans un fichier commité).
+7. Sur Vercel, renseignez ces mêmes variables dans Project Settings > Environment Variables (ne mettez jamais `SUPABASE_SERVICE_ROLE_KEY` dans un fichier commité).
 8. Redéployez (ou relancez `npm run dev`).
 
 ### Comment ça fonctionne
