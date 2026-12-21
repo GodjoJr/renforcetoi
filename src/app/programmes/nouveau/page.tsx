@@ -1,4 +1,6 @@
 "use client";
+import ChoixPonderation from "@/components/ChoixPonderation";
+import type { Ponderation } from "@/types";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -21,6 +23,7 @@ export default function NouveauProgrammePage() {
   const [jours, setJours] = useState<number[]>([1, 4]);
   const [intensite, setIntensite] = useState<Intensite>("moderee");
   const [dureeMax, setDureeMax] = useState(DUREE_MAX_DEFAUT);
+  const [ponderation, setPonderation] = useState<Ponderation>({});
   const [erreur, setErreur] = useState("");
 
   function toggleJour(i: number) {
@@ -50,6 +53,7 @@ export default function NouveauProgrammePage() {
       joursDisponibles: jours,
       intensite,
       dureeMaxMinutes: dureeMax,
+      ponderation,
     });
     router.push(`/planning`);
   }
@@ -188,6 +192,8 @@ export default function NouveauProgrammePage() {
           </div>
           <p className="mt-1 text-xs text-neutral-400">Échauffement compris. Les séances sont raccourcies (séries, puis exercices) pour tenir dans ce temps.</p>
         </div>
+
+        <ChoixPonderation valeur={ponderation} onChange={setPonderation} />
 
         {erreur && <p className="text-sm text-red-600">{erreur}</p>}
 

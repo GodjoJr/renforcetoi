@@ -1,5 +1,6 @@
-import { Program, Session, SessionExercise, SetSpec, Objectif, Niveau, Intensite, Exercise, ExerciseType, RoleExercice } from "@/types";
+import { Ponderation, Program, Session, SessionExercise, SetSpec, Objectif, Niveau, Intensite, Exercise, ExerciseType, RoleExercice } from "@/types";
 import { EXERCISES } from "./exerciseLibrary";
+import { EXERCISE_TYPE_LABELS } from "@/types";
 
 // =====================================================================
 // Générateur de programmes de renforcement pour coureurs.
@@ -54,6 +55,7 @@ interface GenerationParams {
   intensite: Intensite;
   avecCharge?: boolean; // false = toutes les séries restent au poids du corps
   dureeMaxMinutes?: number; // durée visée par séance, échauffement compris (défaut 25)
+  ponderation?: Ponderation; // fréquence de chaque catégorie, 1 à 5 (3 = normal)
 }
 
 export const DUREE_MAX_DEFAUT = 25;
@@ -180,8 +182,16 @@ function gabaritsSemaine(n: number, plan: SemainePlan, objectif: Objectif): Gaba
 // Choix des exercices (rotation des variantes)
 // ---------------------------------------------------------------------
 
+// Exercices bloqués par la personne : jamais proposés à la génération.
+// Tenu à jour par le store (voir store.ts) ; le générateur reste sans dépendance au store.
+let EXCLUS: ReadonlySet<string> = new Set();
+export function definirExercicesExclus(ids: string[] | undefined) {
+  EXCLUS = new Set(ids ?? []);
+}
+
 function candidats(role: RoleExercice, niveau: Niveau, plan: SemainePlan, avecMateriel: boolean): Exercise[] {
   return EXERCISES.filter((e) => {
+    if (EXCLUS.has(e.id)) return false;
     if (e.role !== role || niveauRank(e.niveauMin) > niveauRank(niveau)) return false;
     if (!avecMateriel && e.materiel === "elastique") return false;
     if (role === "pliometrie") {
@@ -343,9 +353,19 @@ export function generateProgram(params: GenerationParams): Program {
       if (dateSeance < params.dateDebut || dateSeance > derniereDate) continue;
 
       const gabarit = gabarits[s % gabarits.length];
-      const exercises = construireSeance(gabarit, s, c, dureeMax);
+      let exercises = construireSeance(gabarit, s, c, dureeMax);
+      const id = uid("sess");
+      const repartition = ponderer(repartitionDe(exercises), params.ponderation);
+      if (repartition) {
+        exercises = composerSeance(
+          { ...params, dureeMaxMinutes: dureeMax } as Program,
+          { id, semaine: week + 1, exercises } as Session,
+          repartition,
+          c.avecCharge
+        ).exercises;
+      }
       sessions.push({
-        id: uid("sess"),
+        id,
         programId,
         date: dateSeance,
         titre: titreSeance(gabarit, plan, week + 1),
@@ -371,6 +391,7 @@ export function generateProgram(params: GenerationParams): Program {
     joursDisponibles: params.joursDisponibles,
     intensite: params.intensite,
     dureeMaxMinutes: dureeMax,
+    ...(estNeutre(params.ponderation) ? {} : { ponderation: params.ponderation }),
     statut: "actif",
     sessions,
     createdAt: new Date().toISOString(),
@@ -397,6 +418,56 @@ export function changerDureeMax(program: Program, dureeMax: number, avecCharge: 
       return { ...s, titre: modele.titre, exercises: modele.exercises, dureeEstimeeMinutes: modele.dureeEstimeeMinutes, typesPrincipaux: modele.typesPrincipaux };
     }),
   };
+}
+
+/**
+ * Remplace les exercices bloqués dans les séances pas encore commencées par
+ * un exercice équivalent (même rôle, sinon même type), adapté au niveau et au
+ * matériel. Les séries sont gardées, converties si la mesure change
+ * (répétitions ↔ durée). Sans équivalent possible, l'exercice est retiré.
+ */
+export function remplacerExercicesBloques(program: Program, bloques: string[], avecCharge: boolean): Program {
+  if (bloques.length === 0) return program;
+  const interdits = new Set(bloques);
+  const autorise = (e: Exercise) =>
+    !interdits.has(e.id) && niveauRank(e.niveauMin) <= niveauRank(program.niveau) && (avecCharge || e.materiel !== "elastique");
+  let change = false;
+  const sessions = program.sessions.map((s) => {
+    if ((s.status !== "a_venir" && s.status !== "deplacee") || s.feedbackAvant) return s;
+    if (!s.exercises.some((se) => interdits.has(se.exerciseId))) return s;
+    change = true;
+    const graine = s.id.split("").reduce((a, ch) => a + ch.charCodeAt(0), 0);
+    const exercises: SessionExercise[] = [];
+    for (const se of s.exercises) {
+      if (!interdits.has(se.exerciseId)) {
+        exercises.push(se);
+        continue;
+      }
+      const ancien = EXERCISES.find((e) => e.id === se.exerciseId);
+      const libre = (e: Exercise) => autorise(e) && !s.exercises.some((x) => x.exerciseId === e.id) && !exercises.some((x) => x.exerciseId === e.id);
+      const memeRole = EXERCISES.filter((e) => libre(e) && e.role === ancien?.role);
+      const liste = memeRole.length ? memeRole : EXERCISES.filter((e) => libre(e) && e.type === ancien?.type);
+      if (liste.length === 0) continue;
+      const nouveau = liste[graine % liste.length];
+      const enDuree = mesureDe(nouveau) === "duree";
+      const series = se.series.map((st) =>
+        enDuree === !!st.dureeSecondes
+          ? st
+          : enDuree
+            ? { id: st.id, dureeSecondes: 30, reposSecondes: st.reposSecondes, charge: st.charge }
+            : { id: st.id, repetitions: 12, reposSecondes: st.reposSecondes, charge: st.charge }
+      );
+      exercises.push({ id: uid("sex"), exerciseId: nouveau.id, series });
+    }
+    const dureeMax = program.dureeMaxMinutes ?? DUREE_MAX_DEFAUT;
+    return {
+      ...s,
+      exercises,
+      dureeEstimeeMinutes: estimerDureeMinutes(exercises, echauffementPour(dureeMax)),
+      typesPrincipaux: Array.from(new Set(exercises.map((x) => EXERCISES.find((e) => e.id === x.exerciseId)!.type))),
+    };
+  });
+  return change ? { ...program, sessions } : program;
 }
 
 export function labelObjectif(o: Objectif): string {
@@ -472,6 +543,28 @@ export function adapterProchaineSeance(program: Program): Program {
 export type Repartition = Partial<Record<ExerciseType, number>>;
 
 /** Répartition actuelle d'une séance (part de chaque catégorie, en %). */
+export const PONDERATION_NEUTRE = 3;
+const estNeutre = (p?: Ponderation) => !p || Object.values(p).every((v) => v === undefined || v === PONDERATION_NEUTRE);
+// Note → multiplicateur de la place d'une catégorie dans chaque séance.
+const FACTEUR_NOTE: Record<number, number> = { 1: 0.15, 2: 0.55, 3: 1, 4: 1.6, 5: 2.4 };
+
+/**
+ * Applique les notes du programme à la répartition d'une séance générée.
+ * Note 4-5 : la catégorie prend plus de place, et apparaît même si la séance
+ * n'en prévoyait pas. Note 1-2 : moins de place, voire aucune. Les catégories
+ * ne sont jamais toutes retirées. null = rien à changer.
+ */
+export function ponderer(base: Repartition, ponderation?: Ponderation): Repartition | null {
+  if (estNeutre(ponderation)) return null;
+  const r: Repartition = {};
+  for (const t of Object.keys(EXERCISE_TYPE_LABELS) as ExerciseType[]) {
+    const note = ponderation?.[t] ?? PONDERATION_NEUTRE;
+    const v = (base[t] ?? 0) * FACTEUR_NOTE[note] + (note >= 4 && !base[t] ? (note - 3) * 12 : 0);
+    if (v >= 10) r[t] = Math.round(v);
+  }
+  return Object.keys(r).length ? r : base;
+}
+
 export function repartitionDe(exercises: SessionExercise[]): Repartition {
   const r: Repartition = {};
   for (const se of exercises) {
@@ -515,6 +608,7 @@ export function composerSeance(program: Program, session: Session, repartition: 
   for (const [type, n] of quotas(repartition, places)) {
     const liste = EXERCISES.filter(
       (e) =>
+        !EXCLUS.has(e.id) &&
         e.type === type &&
         niveauRank(e.niveauMin) <= niveauRank(program.niveau) &&
         (avecCharge || e.materiel !== "elastique") &&
@@ -564,7 +658,7 @@ export function personnaliser(program: Program, sessionId: string, repartition: 
 }
 
 // ---------- Modification des réglages d'un programme en cours ----------
-export type ReglagesProgramme = Pick<Program, "intensite" | "seancesParSemaine" | "joursDisponibles" | "dureeMaxMinutes">;
+export type ReglagesProgramme = Pick<Program, "intensite" | "seancesParSemaine" | "joursDisponibles" | "dureeMaxMinutes" | "ponderation">;
 
 /**
  * Applique de nouveaux réglages (intensité, séances par semaine, jours, durée)

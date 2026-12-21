@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { Settings2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { DUREE_MAX_DEFAUT, DUREES_POSSIBLES } from "@/lib/programGenerator";
-import type { Intensite, Program } from "@/types";
+import type { Intensite, Ponderation, Program } from "@/types";
+import ChoixPonderation from "@/components/ChoixPonderation";
 
 const JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 const ORDRE_JOURS = [1, 2, 3, 4, 5, 6, 0];
@@ -18,24 +19,32 @@ const choix = (actif: boolean) =>
   clsx("rounded-xl border py-2 text-xs font-semibold", actif ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-200 text-neutral-600");
 
 /** Réglages du programme actif : modifient les séances à venir, jamais les passées. */
-export default function ReglagesProgramme({ programme }: { programme: Program }) {
+export default function ReglagesProgramme({ programme, onEnregistre }: { programme: Program; onEnregistre?: () => void }) {
   const modifierProgramme = useStore((s) => s.modifierProgramme);
   const [intensite, setIntensite] = useState(programme.intensite);
   const [seances, setSeances] = useState(programme.seancesParSemaine);
   const [jours, setJours] = useState<number[]>(programme.joursDisponibles);
   const [duree, setDuree] = useState(programme.dureeMaxMinutes ?? DUREE_MAX_DEFAUT);
+  const [ponderation, setPonderation] = useState<Ponderation>(programme.ponderation ?? {});
   const [message, setMessage] = useState("");
+  const cleNotes = (p?: Ponderation) =>
+    Object.entries(p ?? {})
+      .filter(([, v]) => v !== 3)
+      .sort()
+      .join();
 
   const modifie =
     intensite !== programme.intensite ||
     seances !== programme.seancesParSemaine ||
     duree !== (programme.dureeMaxMinutes ?? DUREE_MAX_DEFAUT) ||
+    cleNotes(ponderation) !== cleNotes(programme.ponderation) ||
     [...jours].sort().join() !== [...programme.joursDisponibles].sort().join();
   const erreur = jours.length < seances ? `Choisis au moins ${seances} jours disponibles.` : "";
 
   function enregistrer() {
     if (erreur) return;
-    modifierProgramme(programme.id, { intensite, seancesParSemaine: seances, joursDisponibles: [...jours].sort(), dureeMaxMinutes: duree });
+    modifierProgramme(programme.id, { intensite, seancesParSemaine: seances, joursDisponibles: [...jours].sort(), dureeMaxMinutes: duree, ponderation });
+    if (onEnregistre) return onEnregistre();
     setMessage("Séances à venir mises à jour. Les séances passées n'ont pas changé.");
     setTimeout(() => setMessage(""), 4000);
   }
@@ -96,6 +105,8 @@ export default function ReglagesProgramme({ programme }: { programme: Program })
           ))}
         </div>
       </div>
+
+      <ChoixPonderation valeur={ponderation} onChange={setPonderation} />
 
       {erreur && <p className="text-xs text-rose-600">{erreur}</p>}
       {message && <p className="text-xs text-emerald-700">{message}</p>}

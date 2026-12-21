@@ -10,6 +10,9 @@ export type ExerciseType =
   | "pliometrie"
   | "proprioception";
 
+/** Note de 1 (très peu) à 5 (beaucoup) par catégorie d'exercices ; absente = 3. */
+export type Ponderation = Partial<Record<ExerciseType, number>>;
+
 export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
   renforcement_bas: "Bas du corps",
   renforcement_haut: "Haut du corps",
@@ -126,6 +129,7 @@ export interface Program {
   joursDisponibles: number[]; // 0 = dimanche ... 6 = samedi
   intensite: Intensite;
   dureeMaxMinutes?: number; // durée visée par séance (minutes, échauffement compris)
+  ponderation?: Ponderation; // fréquence voulue de chaque catégorie (1 à 5, 3 = normal) ; absente = équilibre par défaut
   maj?: string; // date de dernière modification (fusion de la synchronisation)
   statut: "actif" | "termine" | "archive";
   sessions: Session[];
@@ -152,6 +156,7 @@ export interface UserProfile {
   codesActives?: CodeActive[]; // codes secrets déjà utilisés
   statsMasquees?: string[];
   masquerPersonnages?: boolean; // Club : cacher les personnages fictifs
+  exercicesBloques?: string[]; // exercices que la personne ne veut plus faire (remplacés par des équivalents)
   tutoFait?: boolean; // tutoriel de première connexion terminé ou passé (récompenses reçues)
   consentementSante?: boolean; // RGPD art. 9 : accord pour enregistrer les ressentis (données de santé) ; absent = pas encore demandé
   compagnon?: import("@/lib/compagnon").EtatCompagnon; // jeu annexe : compagnon, objets achetés et équipés

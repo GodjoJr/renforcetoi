@@ -115,3 +115,47 @@ test("aperçu de la séance : liste les exercices puis se ferme", async ({ page 
   await apercu.getByRole("button", { name: "Fermer l'aperçu" }).click();
   await expect(apercu).toBeHidden();
 });
+
+test("bloquer un exercice en fin de séance, puis le réactiver dans le Profil", async ({ page }) => {
+  await creerProgramme(page);
+  await page.goto("/");
+  await page.locator('a[href^="/entrainement/seance?id="]').first().click();
+  await page.getByRole("button", { name: /Démarrer la séance/ }).click();
+  await page.getByRole("button", { name: /J'ai terminé la séance/ }).click();
+  await page.getByText("Un exercice à ne plus revoir ?").click();
+  const case1 = page.getByRole("checkbox").first();
+  const nom = (await case1.locator("xpath=..").innerText()).trim();
+  await case1.check();
+  await page.getByRole("button", { name: /Valider la séance/ }).click();
+  await expect(page.getByText("Séance validée !")).toBeVisible();
+  await page.goto("/profil");
+  await page.getByText("Exercices bloqués (1)").click();
+  const section = page.locator("details").filter({ hasText: "Exercices bloqués (1)" });
+  await expect(section.getByText(nom)).toBeVisible();
+  await section.getByRole("button", { name: "Réactiver" }).click();
+  await expect(page.getByText("Exercices bloqués (0)")).toBeVisible();
+});
+
+test("personnaliser mon programme : notes par catégorie à la création", async ({ page }) => {
+  await page.goto("/programmes/nouveau");
+  await page.locator('input[type="date"]').nth(1).fill(dans(70));
+  await page.getByRole("button", { name: "Personnaliser mon programme" }).click();
+  await page.getByRole("radio", { name: "Haut du corps : 5 sur 5" }).click();
+  await page.getByRole("radio", { name: "Gainage : 1 sur 5" }).click();
+  await expect(page.getByText("modifié")).toBeVisible();
+  await page.screenshot({ path: "node_modules/.cache/playwright/ponderation.png" });
+  await page.getByRole("button", { name: /créer|générer/i }).last().click();
+  await expect(page).toHaveURL(/\/planning/);
+  const notes = await page.evaluate(() => JSON.parse(localStorage.getItem("renforcetoi-storage")!).state.programs[0].ponderation);
+  expect(notes).toMatchObject({ renforcement_haut: 5, gainage: 1 });
+});
+
+test("réglages du programme : se ferment après l'enregistrement", async ({ page }) => {
+  await creerProgramme(page);
+  await page.goto("/profil");
+  await page.getByRole("button", { name: /Réglages|Modifier/ }).first().click();
+  await page.getByRole("button", { name: "Intense" }).click();
+  await page.getByRole("button", { name: "Enregistrer les modifications" }).click();
+  await expect(page.getByRole("button", { name: "Enregistrer les modifications" })).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Séances à venir mises à jour" })).toBeVisible();
+});

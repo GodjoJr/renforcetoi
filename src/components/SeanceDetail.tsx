@@ -70,6 +70,8 @@ export default function SeanceDetail({ id }: { id: string }) {
   const minuteur = useMinuteur();
   const [guidee, setGuidee] = useState(false);
   const [apercu, setApercu] = useState(false);
+  // Exercices cochés en fin de séance pour ne plus les retrouver.
+  const [aBloquer, setABloquer] = useState<Set<string>>(() => new Set());
   // Séries cochées pendant la séance (aide au suivi, non enregistré).
   const [seriesFaites, setSeriesFaites] = useState<Set<string>>(() => new Set());
   const basculerSerie = (id: string, faite: boolean) =>
@@ -158,6 +160,7 @@ export default function SeanceDetail({ id }: { id: string }) {
     const avant = computeStats(programsAvant, extras);
     const badgesAvant = etatBadges(programsAvant);
     completeSession(session!.id, apres);
+    if (aBloquer.size > 0) useStore.getState().bloquerExercices([...aBloquer]);
     const apresStats = computeStats(useStore.getState().programs, extras);
     feedbackValidation();
     setGrainesTotales(grainesGagnees(apresStats));
@@ -436,6 +439,40 @@ export default function SeanceDetail({ id }: { id: string }) {
               ))}
             </div>
           </div>
+          <details className="mb-4 rounded-2xl border border-neutral-200 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">🚫 Un exercice à ne plus revoir ?</summary>
+            <p className="mt-1 text-xs text-neutral-500">
+              Coche ceux que tu ne veux plus faire : ils seront remplacés par un exercice équivalent dans tes prochaines séances. Tu pourras les
+              réactiver dans le Profil.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {Array.from(new Set(session.exercises.map((se) => se.exerciseId))).map((exId) => {
+                const ex = getExercise(exId);
+                if (!ex) return null;
+                const coche = aBloquer.has(exId);
+                return (
+                  <li key={exId}>
+                    <label className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-neutral-50">
+                      <input
+                        type="checkbox"
+                        checked={coche}
+                        onChange={(e) =>
+                          setABloquer((prev) => {
+                            const n = new Set(prev);
+                            if (e.target.checked) n.add(exId);
+                            else n.delete(exId);
+                            return n;
+                          })
+                        }
+                        className="h-4 w-4 accent-red-500"
+                      />
+                      <span className={clsx(coche && "text-red-600 line-through")}>{ex.nom}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
           <textarea
             placeholder="Un commentaire sur la séance ? Tes amis le verront dans le Club (facultatif)"
             maxLength={280}

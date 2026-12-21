@@ -11,7 +11,7 @@ import type { CodeActive, Program, Session } from "@/types";
 // pour chaque séance, chaque programme et le profil, la version modifiée le
 // plus récemment l'emporte (champ `maj`). Deux appareils qui modifient des
 // séances différentes ne s'écrasent donc plus. Les suppressions de programmes
-// sont propagées grâce à `suppressions`.
+// et de séances (séances à venir recalculées) sont propagées grâce à `suppressions`.
 
 // En cas d'égalité (données d'avant l'horodatage, sans `maj`), le choix doit
 // être le même sur tous les appareils, sinon chacun garde sa version et ils ne
@@ -28,13 +28,32 @@ const RANG_STATUT: Record<Session["status"], number> = { faite: 3, manquee: 2, d
 const rangSeance = (s: Session) =>
   RANG_STATUT[s.status] * 10 + (s.feedbackAvant ? 2 : 0) + (s.feedbackApres ? 2 : 0) + (s.dateRealisation ? 1 : 0);
 
-function fusionnerSeances(local: Session[], distant: Session[]): Session[] {
+function fusionnerSeances(local: Session[], distant: Session[], suppressions: Record<string, string>): Session[] {
   const parId = new Map(local.map((s) => [s.id, s]));
   for (const d of distant) {
     const l = parId.get(d.id);
     parId.set(d.id, l ? plusRecent(l, d, rangSeance) : d);
   }
-  return [...parId.values()].sort((a, b) => a.date.localeCompare(b.date));
+  // Une séance supprimée après sa dernière modification ne revient pas.
+  return [...parId.values()].filter((s) => !(suppressions[s.id] && (s.maj ?? "") <= suppressions[s.id])).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Réparation des comptes touchés avant la propagation des suppressions : des
+ * séances remplacées lors d'un changement de réglages sont revenues du serveur
+ * à côté des nouvelles. Pour deux séances pas encore commencées le même jour,
+ * on retire la plus ancienne si elle est « à venir » face à une autre « à venir »
+ * plus récente, ou « déplacée » face à une « à venir » recréée après elle.
+ * Un déplacement volontaire sur un jour déjà pris (déplacée plus récente) est conservé.
+ */
+export function seancesEnDoublon(sessions: Session[]): string[] {
+  const enAttente = sessions.filter((s) => (s.status === "a_venir" || s.status === "deplacee") && !s.feedbackAvant && s.maj);
+  const retirees: string[] = [];
+  for (const s of enAttente) {
+    const plusRecente = enAttente.some((x) => x !== s && x.date === s.date && x.status === "a_venir" && x.maj! > s.maj!);
+    if (plusRecente) retirees.push(s.id);
+  }
+  return retirees;
 }
 
 /** Fusionne l'état local et celui du serveur (même résultat quel que soit l'appareil). */
@@ -47,8 +66,17 @@ export function fusionner(local: DonneesSynchronisees, distant: DonneesSynchroni
   for (const d of distant.programs ?? []) {
     const l = programmes.get(d.id);
     if (!l) programmes.set(d.id, d);
-    else programmes.set(d.id, { ...plusRecent(l, d), sessions: fusionnerSeances(l.sessions, d.sessions) });
+    else programmes.set(d.id, { ...plusRecent(l, d), sessions: fusionnerSeances(l.sessions, d.sessions, suppressions) });
   }
+  // Doublons laissés par l'ancien bug : retirés et notés comme supprimés.
+  const maintenant = new Date().toISOString();
+  for (const [id, p] of programmes) {
+    const doublons = seancesEnDoublon(p.sessions);
+    if (doublons.length === 0) continue;
+    for (const sid of doublons) suppressions[sid] = maintenant;
+    programmes.set(id, { ...p, sessions: p.sessions.filter((x) => !doublons.includes(x.id)) });
+  }
+
   // Un programme supprimé après sa dernière modification disparaît partout.
   for (const [id, le] of Object.entries(suppressions)) {
     const p = programmes.get(id);

@@ -18,6 +18,7 @@ import RappelsPush from "@/components/RappelsPush";
 import SignalerProbleme from "@/components/SignalerProbleme";
 import SupprimerCompte from "@/components/SupprimerCompte";
 import MesDonnees from "@/components/MesDonnees";
+import ExercicesBloques from "@/components/ExercicesBloques";
 import ReglagesProgramme from "@/components/ReglagesProgramme";
 import Avatar from "@/components/Avatar";
 import { CADRES, cadreDebloque } from "@/lib/cadres";
@@ -33,6 +34,7 @@ export default function ProfilPage() {
   const [choixAvatarOuvert, setChoixAvatarOuvert] = useState(false);
   const programmeActif = programs.find((p) => p.statut === "actif");
   const [programmeEdite, setProgrammeEdite] = useState<string | null>(null);
+  const [reglagesEnregistres, setReglagesEnregistres] = useState(false);
   const [programmeASupprimer, setProgrammeASupprimer] = useState<Program | null>(null);
   const [avatarVerrouille, setAvatarVerrouille] = useState<string | null>(null);
   const [estAdmin, setEstAdmin] = useState(false);
@@ -201,8 +203,23 @@ export default function ProfilPage() {
         </div>
         {(() => {
           const p = programs.find((x) => x.id === programmeEdite);
-          return p ? <ReglagesProgramme key={`${p.id}-${p.maj ?? ""}`} programme={p} /> : null;
+          return p ? (
+            <ReglagesProgramme
+              key={`${p.id}-${p.maj ?? ""}`}
+              programme={p}
+              onEnregistre={() => {
+                setProgrammeEdite(null);
+                setReglagesEnregistres(true);
+                setTimeout(() => setReglagesEnregistres(false), 4000);
+              }}
+            />
+          ) : null;
         })()}
+        {reglagesEnregistres && (
+          <p role="status" className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            ✅ Séances à venir mises à jour. Les séances passées n&apos;ont pas changé.
+          </p>
+        )}
       </section>
 
       <section className="mb-6">
@@ -336,6 +353,10 @@ export default function ProfilPage() {
           />
         </label>
       </section>
+
+      <div className="mt-6">
+        <ExercicesBloques />
+      </div>
 
       {estAdmin && (
         <Link href="/admin" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white">

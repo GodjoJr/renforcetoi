@@ -9,7 +9,7 @@ import {
   FeedbackApres,
   UserProfile,
 } from "@/types";
-import { generateProgram, adapterProchaineSeance, changerDureeMax, personnaliser, modifierReglages, type Repartition, type ReglagesProgramme } from "./programGenerator";
+import { generateProgram, adapterProchaineSeance, changerDureeMax, personnaliser, modifierReglages, definirExercicesExclus, remplacerExercicesBloques, type Repartition, type ReglagesProgramme } from "./programGenerator";
 import { todayISO, parseISO } from "./gamification";
 import { echanger, passerRetard, replanifier } from "./replanification";
 import { ajusterSeance, ContexteSeance } from "./ajustementSeance";
@@ -52,6 +52,9 @@ interface Store extends AppState {
   saveFeedbackAvant: (sessionId: string, feedback: FeedbackAvant, conserver?: boolean) => void;
   completeSession: (sessionId: string, feedback: FeedbackApres) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  /** Bloque des exercices : remplacés dans les séances pas encore commencées, plus jamais proposés. */
+  bloquerExercices: (ids: string[]) => void;
+  debloquerExercice: (id: string) => void;
   /** Retrait du consentement : remplace tous les ressentis enregistrés par des valeurs neutres. */
   effacerDonneesSante: () => void;
   syncWithAuthUser: (userId: string, prenom?: string) => void;
@@ -117,7 +120,17 @@ export const useStore = create<Store>()(
             return { ...p, sessions, maj: maintenant };
           });
           const profile = state.profile === avant.profile ? state.profile : { ...state.profile, maj: maintenant };
-          return { programs, profile };
+          // Séances retirées d'un programme encore présent (réglages modifiés, retard
+          // passé…) : notées comme supprimées, sinon la synchro les ferait revenir
+          // depuis le serveur à côté des nouvelles (plusieurs séances le même jour).
+          let suppressions = state.suppressions;
+          for (const ancien of avant.programs) {
+            const p = state.programs.find((x) => x.id === ancien.id);
+            if (!p || p.sessions === ancien.sessions) continue;
+            const ids = new Set(p.sessions.map((s) => s.id));
+            for (const s of ancien.sessions) if (!ids.has(s.id)) suppressions = { ...suppressions, [s.id]: maintenant };
+          }
+          return { programs, profile, suppressions };
         }),
       appliquerDonneesDistantes: (d, modifieLe) =>
         set({
@@ -271,6 +284,21 @@ export const useStore = create<Store>()(
       },
 
       updateProfile: (patch) => set((state) => ({ profile: { ...state.profile, ...patch } })),
+      bloquerExercices: (ids) =>
+        set((state) => {
+          const bloques = Array.from(new Set([...(state.profile.exercicesBloques ?? []), ...ids]));
+          definirExercicesExclus(bloques);
+          return {
+            profile: { ...state.profile, exercicesBloques: bloques },
+            programs: state.programs.map((p) => remplacerExercicesBloques(p, bloques, state.profile.chargeActivee)),
+          };
+        }),
+      debloquerExercice: (id) =>
+        set((state) => {
+          const bloques = (state.profile.exercicesBloques ?? []).filter((x) => x !== id);
+          definirExercicesExclus(bloques);
+          return { profile: { ...state.profile, exercicesBloques: bloques } };
+        }),
       effacerDonneesSante: () =>
         set((state) => ({
           profile: { ...state.profile, consentementSante: false },
@@ -312,6 +340,12 @@ export const useStore = create<Store>()(
     { name: "renforcetoi-storage" }
   )
 );
+
+// Le générateur exclut les exercices bloqués du profil (y compris ceux reçus par la synchro).
+definirExercicesExclus(useStore.getState().profile.exercicesBloques);
+useStore.subscribe((s, avant) => {
+  if (s.profile.exercicesBloques !== avant.profile.exercicesBloques) definirExercicesExclus(s.profile.exercicesBloques);
+});
 
 export function getProchaineSession(programs: Program[]): Session | null {
   const today = todayISO();
